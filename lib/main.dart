@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'models/json_document.dart';
 import 'screens/editor_screen.dart';
@@ -21,7 +21,7 @@ class JsonEditorApp extends StatefulWidget {
 class _JsonEditorAppState extends State<JsonEditorApp> {
   static const String _firstTimeKey = 'has_shown_hello_world_v1';
 
-  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode _themeMode = ThemeMode.light;
   EditorSettings _editorSettings = const EditorSettings();
   final List<JsonDocument> _files = JsonDocument.sampleFiles();
   bool _hasShownHelloWorld = false;

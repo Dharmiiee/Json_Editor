@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
+import '../widgets/liquid_glass.dart';
 
 class EditorSettings {
   final double fontSize;
@@ -48,38 +49,28 @@ class SettingsScreen extends StatelessWidget {
     final c = context.colors;
     return Scaffold(
       backgroundColor: c.canvas,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          children: [
-            Row(
-              children: [
-                InkWell(
-                  onTap: () => Navigator.pop(context),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      border: Border.all(color: c.border),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(Icons.chevron_left, size: 22, color: c.ink),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  'Settings',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: c.ink,
-                  ),
-                ),
-              ],
+      body: Column(
+        children: [
+          CompactGlassHeader(
+            leading: LiquidGlassIconButton(
+              icon: Icons.chevron_left_rounded,
+              tooltip: 'Back',
+              onTap: () => Navigator.pop(context),
             ),
-            const SizedBox(height: 17),
+            title: Text(
+              'Settings',
+              style: TextStyle(
+                fontSize: 18.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.35,
+                color: c.ink,
+              ),
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              children: [
             Text(
               'Appearance',
               style: TextStyle(
@@ -235,8 +226,10 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
             ),
-          ],
-        ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

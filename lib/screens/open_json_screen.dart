@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/json_document.dart';
 import '../theme/app_theme.dart';
+import '../widgets/liquid_glass.dart';
 
 class OpenJsonScreen extends StatefulWidget {
   final List<JsonDocument> files;
@@ -29,40 +30,32 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
 
     return Scaffold(
       backgroundColor: c.canvas,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  InkWell(
-                    onTap: () => Navigator.pop(context),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: c.surface,
-                        border: Border.all(color: c.border),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(Icons.close, size: 20, color: c.ink),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Open JSON',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: c.ink,
-                    ),
-                  ),
-                ],
+      body: Column(
+        children: [
+          CompactGlassHeader(
+            leading: LiquidGlassIconButton(
+              icon: Icons.chevron_left_rounded,
+              tooltip: 'Back',
+              onTap: () => Navigator.pop(context),
+            ),
+            title: Text(
+              'Files',
+              style: TextStyle(
+                fontSize: 18.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.35,
+                color: c.ink,
               ),
-              const SizedBox(height: 17),
+            ),
+          ),
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
               Text(
                 'Choose a file',
                 style: TextStyle(
@@ -219,9 +212,12 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
                   ),
                 ],
               ),
-            ],
+                  ],
+                ),
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

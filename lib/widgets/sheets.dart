@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
 Future<void> showDocumentActionsSheet(
@@ -402,10 +402,16 @@ class _SheetCommand extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(8)),
-              child: Icon(icon, size: 16, color: c.accentInk),
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? c.accentSoft
+                    : const Color(0xFFECEAFF),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              alignment: Alignment.center,
+              child: Icon(icon, size: 18, color: c.accentInk),
             ),
             const SizedBox(width: 10),
             Expanded(

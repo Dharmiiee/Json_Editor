@@ -80,7 +80,7 @@ class JsonValidationResult {
   });
 
   static JsonValidationResult validate(String text, {bool isNewDraft = false}) {
-    if (isNewDraft && text.trim() == '{\n  \n}'.trim()) {
+    if (text.trim().isEmpty || (isNewDraft && text.trim() == '{\n  \n}'.trim())) {
       return const JsonValidationResult(
         status: ValidationStatus.draft,
         label: 'Draft',
@@ -97,14 +97,73 @@ class JsonValidationResult {
       final before = text.substring(0, offset).split('\n');
       final line = before.length;
       final col = before.last.length + 1;
+
+      final friendly = _friendlyError(text, offset, e.message, line, col);
       return JsonValidationResult(
         status: ValidationStatus.invalid,
         label: 'Syntax error',
         errorLine: line,
         errorCol: col,
-        errorTitle: e.message,
-        errorHint: 'Check syntax near line $line, column $col.',
+        errorTitle: friendly.$1,
+        errorHint: friendly.$2,
       );
     }
+  }
+
+  static (String, String) _friendlyError(
+    String text,
+    int offset,
+    String rawMessage,
+    int line,
+    int col,
+  ) {
+    final msg = rawMessage.toLowerCase();
+
+    // Detect trailing comma before } or ]
+    if (offset < text.length && (text[offset] == '}' || text[offset] == ']')) {
+      final prevNonWs = text.substring(0, offset).trimRight();
+      if (prevNonWs.endsWith(',')) {
+        return (
+          'Trailing comma is not allowed in JSON',
+          'Remove the extra comma before "${text[offset]}" near line $line, column $col.',
+        );
+      }
+    }
+    if (msg.contains('expected') && msg.contains('property name')) {
+      final prevNonWs = text.substring(0, offset).trimRight();
+      if (prevNonWs.endsWith(',')) {
+        return (
+          'Trailing comma is not allowed in JSON',
+          'Remove the extra comma before line $line, column $col.',
+        );
+      }
+      return (
+        'Expected a property name in double quotes',
+        'JSON object keys must be wrapped in double quotes (e.g. "key": value) near line $line, column $col.',
+      );
+    }
+    if (msg.contains('unterminated string')) {
+      return (
+        'Unterminated string',
+        'Add a closing double quote (") for the string near line $line, column $col.',
+      );
+    }
+    if (msg.contains('unexpected end of input')) {
+      return (
+        'Unexpected end of JSON',
+        'Check for a missing closing brace "}" or bracket "]" near line $line, column $col.',
+      );
+    }
+    if (msg.contains('unexpected character') && offset < text.length && text[offset] == "'") {
+      return (
+        'Single quotes are not allowed in JSON',
+        'Use double quotes (") instead of single quotes (\') at line $line, column $col.',
+      );
+    }
+
+    return (
+      rawMessage,
+      'Check syntax near line $line, column $col.',
+    );
   }
 }
