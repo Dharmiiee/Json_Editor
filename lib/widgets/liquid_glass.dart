@@ -162,9 +162,9 @@ class CompactGlassHeader extends StatelessWidget {
     final topPadding = MediaQuery.of(context).padding.top;
     return GlassBar(
       bottomBorder: bottomBorder,
-      padding: EdgeInsets.fromLTRB(16, topPadding, 16, 2),
+      padding: EdgeInsets.fromLTRB(16, topPadding, 16, 0),
       child: SizedBox(
-        height: 30,
+        height: 26,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [

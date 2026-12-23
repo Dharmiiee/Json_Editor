@@ -2,21 +2,23 @@ import 'dart:convert';
 
 class JsonDocument {
   static const String helloWorldExample = '''{
-  "message": "Hello, World!",
-  "version": 1,
-  "active": true
+  "message": "Hello World!",
+  "status": "success",
+  "app": "JSON Editor"
 }''';
 
   final String id;
   String name;
   String content;
   String updated;
+  String? filePath;
 
   JsonDocument({
     required this.id,
     required this.name,
     required this.content,
     required this.updated,
+    this.filePath,
   });
 
   int get byteSize => utf8.encode(content).length;

@@ -105,13 +105,104 @@ Future<void> showDocumentActionsSheet(
   );
 }
 
-Future<String?> showSaveJsonDialog(BuildContext context, {required String initialName}) {
-  final c = context.colors;
-  final controller = TextEditingController(text: initialName);
-  return showDialog<String>(
+enum SaveDestination { inApp, device }
+
+class SaveJsonResult {
+  final String fileName;
+  final SaveDestination destination;
+
+  const SaveJsonResult({
+    required this.fileName,
+    required this.destination,
+  });
+}
+
+Future<SaveJsonResult?> showSaveJsonDialog(
+  BuildContext context, {
+  required String initialName,
+  bool showDestinations = true,
+}) {
+  return showDialog<SaveJsonResult>(
     context: context,
     barrierColor: const Color(0xC7070910),
-    builder: (ctx) => Dialog(
+    builder: (_) => _SaveJsonDialog(
+      initialName: initialName,
+      showDestinations: showDestinations,
+    ),
+  );
+}
+
+class _SaveJsonDialog extends StatefulWidget {
+  final String initialName;
+  final bool showDestinations;
+
+  const _SaveJsonDialog({
+    required this.initialName,
+    required this.showDestinations,
+  });
+
+  @override
+  State<_SaveJsonDialog> createState() => _SaveJsonDialogState();
+}
+
+class _SaveJsonDialogState extends State<_SaveJsonDialog> {
+  static final RegExp _invalidChars = RegExp(r'[\\/:*?"<>|]');
+  late final TextEditingController _controller;
+  SaveDestination _destination = SaveDestination.inApp;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialName.trim().isEmpty
+        ? 'untitled.json'
+        : widget.initialName.trim();
+    _controller = TextEditingController(text: initial);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String? _validateAndNormalize() {
+    var raw = _controller.text.trim();
+    if (raw.isEmpty) {
+      setState(() => _errorText = 'File name cannot be empty.');
+      return null;
+    }
+    if (!raw.toLowerCase().endsWith('.json')) {
+      raw = '$raw.json';
+    }
+    final baseName = raw.substring(0, raw.length - 5).trim();
+    if (baseName.isEmpty) {
+      setState(() => _errorText = 'File name cannot be empty.');
+      return null;
+    }
+    if (_invalidChars.hasMatch(baseName)) {
+      setState(() => _errorText = 'Avoid characters: \\ / : * ? " < > |');
+      return null;
+    }
+    return raw;
+  }
+
+  void _submit([SaveDestination? overrideDestination]) {
+    final normalized = _validateAndNormalize();
+    if (normalized == null) return;
+    Navigator.pop(
+      context,
+      SaveJsonResult(
+        fileName: normalized,
+        destination: overrideDestination ?? _destination,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Dialog(
       backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
@@ -129,33 +220,49 @@ Future<String?> showSaveJsonDialog(BuildContext context, {required String initia
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('SAVE TO DEVICE', style: AppTheme.mono(size: 10, color: c.accentInk)),
+                      Text(
+                        widget.showDestinations ? 'SAVE JSON' : 'RENAME FILE',
+                        style: AppTheme.mono(size: 10, color: c.accentInk),
+                      ),
                       const SizedBox(height: 5),
                       Text(
-                        'Save JSON',
-                        style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700, color: c.ink),
+                        widget.showDestinations ? 'Save JSON' : 'Rename JSON',
+                        style: TextStyle(
+                          fontSize: 23,
+                          fontWeight: FontWeight.w700,
+                          color: c.ink,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                _SheetCloseBtn(onTap: () => Navigator.pop(ctx)),
+                _SheetCloseBtn(onTap: () => Navigator.pop(context)),
               ],
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: 14),
             Text(
-              'Choose a name and location for this JSON file.',
-              style: TextStyle(fontSize: 13, color: c.inkMuted),
+              'File name',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: c.ink,
+              ),
             ),
-            const SizedBox(height: 15),
-            Text('File name', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.ink)),
             const SizedBox(height: 7),
             TextField(
-              controller: controller,
+              controller: _controller,
+              onChanged: (_) {
+                if (_errorText != null) setState(() => _errorText = null);
+              },
               style: AppTheme.mono(size: 14, color: c.ink),
               decoration: InputDecoration(
                 filled: true,
                 fillColor: c.surface,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                errorText: _errorText,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide: BorderSide(color: c.border),
@@ -164,41 +271,64 @@ Future<String?> showSaveJsonDialog(BuildContext context, {required String initia
                   borderRadius: BorderRadius.circular(10),
                   borderSide: BorderSide(color: c.accentBorder),
                 ),
+                errorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(color: c.error),
+                ),
+                focusedErrorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(color: c.error),
+                ),
               ),
             ),
-            const SizedBox(height: 15),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: c.editorBg,
-                borderRadius: BorderRadius.circular(8),
+            if (widget.showDestinations) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Storage destination',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: c.ink,
+                ),
               ),
-              child: Row(
-                children: [
-                  Icon(Icons.folder_outlined, size: 17, color: c.accentInk),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text('On My Device', style: TextStyle(fontSize: 12, color: c.inkMuted)),
-                  ),
-                  Icon(Icons.chevron_right, size: 15, color: c.inkMuted),
-                ],
+              const SizedBox(height: 8),
+              _SaveDestinationTile(
+                icon: Icons.smartphone_rounded,
+                title: 'In App',
+                subtitle: 'Save privately inside JSON Editor.',
+                selected: _destination == SaveDestination.inApp,
+                onTap: () => setState(() => _destination = SaveDestination.inApp),
               ),
-            ),
-            const SizedBox(height: 15),
+              const SizedBox(height: 8),
+              _SaveDestinationTile(
+                icon: Icons.folder_open_rounded,
+                title: 'On My Device',
+                subtitle: 'Choose a folder on your phone.',
+                selected: _destination == SaveDestination.device,
+                showChevron: true,
+                onTap: () => _submit(SaveDestination.device),
+              ),
+            ],
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
                   child: SizedBox(
                     height: 46,
                     child: OutlinedButton(
-                      onPressed: () => Navigator.pop(ctx),
+                      onPressed: () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
                         backgroundColor: c.surface,
                         foregroundColor: c.ink,
                         side: BorderSide(color: c.border),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
-                      child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
+                      child: const Text(
+                        'Cancel',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ),
                 ),
@@ -207,14 +337,19 @@ Future<String?> showSaveJsonDialog(BuildContext context, {required String initia
                   child: SizedBox(
                     height: 46,
                     child: ElevatedButton(
-                      onPressed: () => Navigator.pop(ctx, controller.text),
+                      onPressed: _submit,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: c.accent,
                         foregroundColor: Colors.white,
                         elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
-                      child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w600)),
+                      child: Text(
+                        widget.showDestinations ? 'Save' : 'Rename',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ),
                 ),
@@ -223,8 +358,91 @@ Future<String?> showSaveJsonDialog(BuildContext context, {required String initia
           ],
         ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _SaveDestinationTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final bool showChevron;
+  final VoidCallback onTap;
+
+  const _SaveDestinationTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    this.showChevron = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Material(
+      color: selected ? c.accentSoft : c.editorBg,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? c.accentBorder : c.border,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: selected ? c.accent.withValues(alpha: 0.16) : c.surface,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  icon,
+                  size: 18,
+                  color: selected ? c.accentInk : c.inkMuted,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: c.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 11.5, color: c.inkMuted),
+                    ),
+                  ],
+                ),
+              ),
+              if (showChevron)
+                Icon(Icons.chevron_right_rounded, size: 18, color: c.inkMuted)
+              else if (selected)
+                Icon(Icons.check_circle_rounded, size: 18, color: c.accentInk),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 Future<void> showShareJsonSheet(

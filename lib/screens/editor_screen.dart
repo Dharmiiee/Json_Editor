@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import '../models/json_document.dart';
 import 'settings_screen.dart';
 import '../theme/app_theme.dart';
@@ -12,6 +15,7 @@ class EditorScreen extends StatefulWidget {
   final JsonDocument? document;
   final EditorSettings editorSettings;
   final ValueChanged<JsonDocument> onSaveDocument;
+  final ValueChanged<String>? onDeleteDocument;
   final bool isFirstTime;
 
   const EditorScreen({
@@ -19,6 +23,7 @@ class EditorScreen extends StatefulWidget {
     required this.document,
     required this.editorSettings,
     required this.onSaveDocument,
+    this.onDeleteDocument,
     this.isFirstTime = false,
   });
 
@@ -37,9 +42,16 @@ class _EditorScreenState extends State<EditorScreen> {
   late bool _isNewDoc;
   late int _indentSize;
 
+  static const int _maxHistoryLength = 100;
+  static const Duration _typingCoalesceWindow = Duration(milliseconds: 500);
+
   bool _isTreeMode = false;
-  final List<String> _history = [];
-  final List<String> _redoStack = [];
+  final List<TextEditingValue> _history = [];
+  final List<TextEditingValue> _redoStack = [];
+  late TextEditingValue _lastRecordedValue;
+  bool _isApplyingHistory = false;
+  DateTime? _lastEditTime;
+  int _lastEditDelta = 0;
   final Set<String> _collapsedPaths = {r'$.cache', r'$.tags'};
   String _selectedPath = '\$';
   bool _showSearch = false;
@@ -60,6 +72,7 @@ class _EditorScreenState extends State<EditorScreen> {
         : JsonDocument.helloWorldExample;
     _savedContent = widget.document?.content ?? initialText;
     _controller = JsonSyntaxController(text: initialText);
+    _lastRecordedValue = _controller.value;
     _validation = JsonValidationResult.validate(initialText, isNewDraft: _isNewDoc);
     _controller.addListener(_onControllerChanged);
 
@@ -81,9 +94,96 @@ class _EditorScreenState extends State<EditorScreen> {
     super.dispose();
   }
 
+  void _pushHistorySnapshot(TextEditingValue snapshot) {
+    if (_history.isNotEmpty && _history.last.text == snapshot.text) {
+      return;
+    }
+    _history.add(
+      snapshot.copyWith(composing: TextRange.empty),
+    );
+    if (_history.length > _maxHistoryLength) {
+      _history.removeAt(0);
+    }
+  }
+
+  void _applyHistoryValue(TextEditingValue target) {
+    final len = target.text.length;
+    final rawStart = target.selection.isValid ? target.selection.start.clamp(0, len) : len;
+    final rawEnd = target.selection.isValid ? target.selection.end.clamp(0, len) : len;
+    final clamped = TextEditingValue(
+      text: target.text,
+      selection: TextSelection(baseOffset: rawStart, extentOffset: rawEnd),
+      composing: TextRange.empty,
+    );
+
+    _isApplyingHistory = true;
+    try {
+      _controller.value = clamped;
+      _lastRecordedValue = clamped;
+      _lastEditTime = null;
+      _lastEditDelta = 0;
+    } finally {
+      _isApplyingHistory = false;
+    }
+  }
+
+  void _undo() {
+    if (_history.isEmpty) {
+      _toast('Nothing to undo');
+      return;
+    }
+    final current = _controller.value.copyWith(composing: TextRange.empty);
+    _redoStack.add(current);
+    final previous = _history.removeLast();
+    _applyHistoryValue(previous);
+  }
+
+  void _redo() {
+    if (_redoStack.isEmpty) {
+      _toast('Nothing to redo');
+      return;
+    }
+    final current = _controller.value.copyWith(composing: TextRange.empty);
+    _pushHistorySnapshot(current);
+    final next = _redoStack.removeLast();
+    _applyHistoryValue(next);
+  }
+
+  void _recordControllerEdit(TextEditingValue current) {
+    if (_isApplyingHistory) return;
+    if (current.text == _lastRecordedValue.text) {
+      // Selection-only change; keep latest selection for accurate restore.
+      _lastRecordedValue = current.copyWith(composing: TextRange.empty);
+      return;
+    }
+
+    final now = DateTime.now();
+    final delta = current.text.length - _lastRecordedValue.text.length;
+    final isSingleCharEdit = delta.abs() == 1;
+    final sameDirection =
+        (delta > 0 && _lastEditDelta > 0) || (delta < 0 && _lastEditDelta < 0);
+    final withinWindow = _lastEditTime != null &&
+        now.difference(_lastEditTime!) <= _typingCoalesceWindow;
+
+    final shouldCoalesce =
+        _history.isNotEmpty && isSingleCharEdit && sameDirection && withinWindow;
+
+    if (!shouldCoalesce) {
+      _pushHistorySnapshot(_lastRecordedValue);
+    }
+
+    _redoStack.clear();
+    _lastRecordedValue = current.copyWith(composing: TextRange.empty);
+    _lastEditTime = now;
+    _lastEditDelta = delta;
+  }
+
   void _onControllerChanged() {
-    final text = _controller.text;
-    final sel = _controller.selection;
+    final currentValue = _controller.value;
+    _recordControllerEdit(currentValue);
+
+    final text = currentValue.text;
+    final sel = currentValue.selection;
     final offset = sel.baseOffset.clamp(0, text.length);
     final before = text.substring(0, offset).split('\n');
     final nextLine = before.length;
@@ -124,24 +224,34 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   void _insertText(String text, {int? cursorOffset}) {
-    final current = _controller.text;
-    _history.add(current);
+    final current = _controller.value;
+    final currentText = current.text;
+    _pushHistorySnapshot(current);
     _redoStack.clear();
+    _lastEditTime = null;
+    _lastEditDelta = 0;
 
-    final sel = _controller.selection;
-    final rawStart = sel.isValid ? sel.start.clamp(0, current.length) : current.length;
-    final rawEnd = sel.isValid ? sel.end.clamp(0, current.length) : current.length;
+    final sel = current.selection;
+    final rawStart = sel.isValid ? sel.start.clamp(0, currentText.length) : currentText.length;
+    final rawEnd = sel.isValid ? sel.end.clamp(0, currentText.length) : currentText.length;
     final start = rawStart <= rawEnd ? rawStart : rawEnd;
     final end = rawStart <= rawEnd ? rawEnd : rawStart;
 
-    final next = current.replaceRange(start, end, text);
+    final next = currentText.replaceRange(start, end, text);
     final caret = (start + (cursorOffset ?? text.length)).clamp(0, next.length);
 
-    _controller.value = TextEditingValue(
+    final nextValue = TextEditingValue(
       text: next,
       selection: TextSelection.collapsed(offset: caret),
       composing: TextRange.empty,
     );
+    _isApplyingHistory = true;
+    try {
+      _controller.value = nextValue;
+      _lastRecordedValue = nextValue;
+    } finally {
+      _isApplyingHistory = false;
+    }
     if (!_editorFocusNode.hasFocus) {
       _editorFocusNode.requestFocus();
     }
@@ -164,10 +274,28 @@ class _EditorScreenState extends State<EditorScreen> {
   void _formatJson() {
     try {
       final parsed = jsonDecode(_controller.text);
-      _history.add(_controller.text);
-      _redoStack.clear();
       final indent = ' ' * _indentSize;
-      _controller.text = JsonEncoder.withIndent(indent).convert(parsed);
+      final formatted = JsonEncoder.withIndent(indent).convert(parsed);
+      if (formatted != _controller.text) {
+        _pushHistorySnapshot(_controller.value);
+        _redoStack.clear();
+        _lastEditTime = null;
+        _lastEditDelta = 0;
+        final nextValue = TextEditingValue(
+          text: formatted,
+          selection: TextSelection.collapsed(
+            offset: _controller.selection.baseOffset.clamp(0, formatted.length),
+          ),
+          composing: TextRange.empty,
+        );
+        _isApplyingHistory = true;
+        try {
+          _controller.value = nextValue;
+          _lastRecordedValue = nextValue;
+        } finally {
+          _isApplyingHistory = false;
+        }
+      }
       _toast('Formatted with $_indentSize spaces');
     } catch (_) {
       _toast('Fix syntax errors before formatting');
@@ -177,13 +305,123 @@ class _EditorScreenState extends State<EditorScreen> {
   void _minifyJson() {
     try {
       final parsed = jsonDecode(_controller.text);
-      _history.add(_controller.text);
-      _redoStack.clear();
-      _controller.text = jsonEncode(parsed);
+      final minified = jsonEncode(parsed);
+      if (minified != _controller.text) {
+        _pushHistorySnapshot(_controller.value);
+        _redoStack.clear();
+        _lastEditTime = null;
+        _lastEditDelta = 0;
+        final nextValue = TextEditingValue(
+          text: minified,
+          selection: TextSelection.collapsed(
+            offset: _controller.selection.baseOffset.clamp(0, minified.length),
+          ),
+          composing: TextRange.empty,
+        );
+        _isApplyingHistory = true;
+        try {
+          _controller.value = nextValue;
+          _lastRecordedValue = nextValue;
+        } finally {
+          _isApplyingHistory = false;
+        }
+      }
       _toast('Minified JSON');
     } catch (_) {
       _toast('Fix syntax errors before minifying');
     }
+  }
+
+  Future<void> _confirmDeleteFlow() async {
+    final c = context.colors;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: c.borderStrong),
+        ),
+        title: Text(
+          'Delete "$_docName"?',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: c.ink,
+          ),
+        ),
+        content: Text(
+          'This will permanently remove this file from JSON Editor.',
+          style: TextStyle(fontSize: 13.5, color: c.inkMuted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Cancel', style: TextStyle(color: c.inkMuted)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              'Delete',
+              style: TextStyle(color: c.error, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final docId = widget.document?.id;
+    if (docId != null && widget.onDeleteDocument != null) {
+      widget.onDeleteDocument!(docId);
+    }
+    Navigator.pop(context);
+  }
+
+  void _handleMenuAction(String action, int byteSize) {
+    switch (action) {
+      case 'minify':
+        _minifyJson();
+      case 'copy':
+        _copyJson();
+      case 'share':
+        showShareJsonSheet(
+          context,
+          fileName: _docName,
+          byteSize: byteSize,
+          onCopy: _copyJson,
+          onShareDest: (dest) => _toast('Shared $_docName via $dest'),
+        );
+      case 'delete':
+        _confirmDeleteFlow();
+    }
+  }
+
+  PopupMenuItem<String> _menuItem({
+    required String value,
+    required IconData icon,
+    required String label,
+    required Color color,
+    required Color iconColor,
+  }) {
+    return PopupMenuItem<String>(
+      value: value,
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Row(
+        children: [
+          Icon(icon, size: 17, color: iconColor),
+          const SizedBox(width: 11),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _copyJson() {
@@ -192,35 +430,81 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   Future<void> _renameFlow() async {
-    final name = await showSaveJsonDialog(context, initialName: _docName);
-    if (name == null || name.trim().isEmpty) return;
-    var finalName = name.trim();
-    if (!finalName.endsWith('.json')) finalName += '.json';
+    final result = await showSaveJsonDialog(
+      context,
+      initialName: _docName,
+      showDestinations: false,
+    );
+    if (result == null) return;
     setState(() {
-      _docName = finalName;
+      _docName = result.fileName;
     });
-    _toast('Renamed to $finalName');
+    _toast('Renamed to ${result.fileName}');
   }
 
   Future<void> _saveFlow() async {
-    final name = await showSaveJsonDialog(context, initialName: _docName);
-    if (name == null || name.trim().isEmpty) return;
-    var finalName = name.trim();
-    if (!finalName.endsWith('.json')) finalName += '.json';
+    final result = await showSaveJsonDialog(context, initialName: _docName);
+    if (result == null) return;
+    final finalName = result.fileName;
 
-    final doc = JsonDocument(
-      id: widget.document?.id ?? 'doc_${DateTime.now().millisecondsSinceEpoch}',
-      name: finalName,
-      content: _controller.text,
-      updated: 'Edited just now',
-    );
-    widget.onSaveDocument(doc);
-    setState(() {
-      _docName = finalName;
-      _savedContent = _controller.text;
-      _isNewDoc = false;
-    });
-    _toast('Saved $finalName');
+    if (result.destination == SaveDestination.device) {
+      try {
+        final bytes = utf8.encode(_controller.text);
+        final outputPath = await FilePicker.platform.saveFile(
+          dialogTitle: 'Save JSON',
+          fileName: finalName,
+          type: FileType.custom,
+          allowedExtensions: const ['json'],
+          bytes: bytes,
+        );
+        if (!mounted) return;
+        if (outputPath == null) {
+          return; // User cancelled the native picker
+        }
+        setState(() {
+          _docName = finalName;
+          _savedContent = _controller.text;
+          _isNewDoc = false;
+        });
+        _toast('Saved $finalName to device');
+      } catch (e) {
+        if (!mounted) return;
+        _toast('Failed to save to device: $e');
+      }
+      return;
+    }
+
+    // In-app private persistent storage
+    try {
+      final docId =
+          widget.document?.id ?? 'doc_${DateTime.now().millisecondsSinceEpoch}';
+      final dir = await getApplicationDocumentsDirectory();
+      final jsonDir = Directory('${dir.path}/json_files');
+      if (!await jsonDir.exists()) {
+        await jsonDir.create(recursive: true);
+      }
+      final file = File('${jsonDir.path}/$docId.json');
+      await file.writeAsString(_controller.text, flush: true);
+
+      final doc = JsonDocument(
+        id: docId,
+        name: finalName,
+        content: _controller.text,
+        updated: 'Edited just now',
+        filePath: file.path,
+      );
+      widget.onSaveDocument(doc);
+      if (!mounted) return;
+      setState(() {
+        _docName = finalName;
+        _savedContent = _controller.text;
+        _isNewDoc = false;
+      });
+      _toast('Saved $finalName in app');
+    } catch (e) {
+      if (!mounted) return;
+      _toast('Failed to save file: $e');
+    }
   }
 
   void _validateNow() {
@@ -344,21 +628,53 @@ class _EditorScreenState extends State<EditorScreen> {
                     }),
                   ),
                   const SizedBox(width: 6),
-                  _HeaderBtn(
-                    icon: Icons.more_horiz_rounded,
+                  PopupMenuButton<String>(
                     tooltip: 'More options',
-                    onTap: () => showDocumentActionsSheet(
-                      context,
-                      onFormat: _formatJson,
-                      onMinify: _minifyJson,
-                      onValidate: _validateNow,
-                      onCopy: _copyJson,
-                      onShare: () => showShareJsonSheet(
-                        context,
-                        fileName: _docName,
-                        byteSize: byteSize,
-                        onCopy: _copyJson,
-                        onShareDest: (dest) => _toast('Shared $_docName via $dest'),
+                    offset: const Offset(0, 36),
+                    elevation: 6,
+                    shadowColor: Colors.black.withValues(alpha: 0.14),
+                    color: c.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: c.borderStrong),
+                    ),
+                    constraints: const BoxConstraints(minWidth: 185, maxWidth: 220),
+                    onSelected: (value) => _handleMenuAction(value, byteSize),
+                    itemBuilder: (ctx) => [
+                      _menuItem(
+                        value: 'minify',
+                        icon: Icons.compress_rounded,
+                        label: 'Minify JSON',
+                        color: c.ink,
+                        iconColor: c.accentInk,
+                      ),
+                      _menuItem(
+                        value: 'copy',
+                        icon: Icons.copy_outlined,
+                        label: 'Copy JSON',
+                        color: c.ink,
+                        iconColor: c.accentInk,
+                      ),
+                      _menuItem(
+                        value: 'share',
+                        icon: Icons.ios_share_rounded,
+                        label: 'Share',
+                        color: c.ink,
+                        iconColor: c.accentInk,
+                      ),
+                      _menuItem(
+                        value: 'delete',
+                        icon: Icons.delete_outline_rounded,
+                        label: 'Delete',
+                        color: c.error,
+                        iconColor: c.error,
+                      ),
+                    ],
+                    child: IgnorePointer(
+                      child: _HeaderBtn(
+                        icon: Icons.more_horiz_rounded,
+                        tooltip: 'More options',
+                        onTap: () {},
                       ),
                     ),
                   ),
@@ -726,27 +1042,15 @@ class _EditorScreenState extends State<EditorScreen> {
                   _ToolBtn(
                     icon: Icons.undo_rounded,
                     label: 'Undo',
-                    onTap: () {
-                      if (_history.isNotEmpty) {
-                        _redoStack.add(_controller.text);
-                        _controller.text = _history.removeLast();
-                      } else {
-                        _toast('Nothing to undo');
-                      }
-                    },
+                    enabled: _history.isNotEmpty,
+                    onTap: _undo,
                   ),
                   const SizedBox(width: 6),
                   _ToolBtn(
                     icon: Icons.redo_rounded,
                     label: 'Redo',
-                    onTap: () {
-                      if (_redoStack.isNotEmpty) {
-                        _history.add(_controller.text);
-                        _controller.text = _redoStack.removeLast();
-                      } else {
-                        _toast('Nothing to redo');
-                      }
-                    },
+                    enabled: _redoStack.isNotEmpty,
+                    onTap: _redo,
                   ),
                   const SizedBox(width: 6),
                   _ToolBtn(icon: Icons.format_align_left_rounded, label: 'Format', onTap: _formatJson),
@@ -795,61 +1099,45 @@ class _EditorScreenState extends State<EditorScreen> {
       decoration: InputDecoration(
         border: InputBorder.none,
         isDense: true,
-        contentPadding: const EdgeInsets.fromLTRB(12, 12, 14, 16),
+        contentPadding: EdgeInsets.fromLTRB(showLineNumbers ? 8 : 12, 12, 14, 16),
         hintText: '{\n  "key": "value"\n}',
         hintStyle: codeStyle.copyWith(color: c.inkDim.withValues(alpha: 0.45)),
       ),
     );
 
+    if (!showLineNumbers) {
+      return textField;
+    }
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showLineNumbers)
-          Container(
-            width: 38,
-            decoration: BoxDecoration(
-              color: c.surface.withValues(alpha: 0.45),
-              border: Border(right: BorderSide(color: c.border)),
-            ),
-            child: SingleChildScrollView(
-              controller: _gutterScrollController,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(0, 12, 6, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: List.generate(lineCount, (i) {
-                  final lineNum = i + 1;
-                  final isError = _validation.errorLine == lineNum;
-                  final isActive = _cursorLine == lineNum;
-                  return Container(
-                    width: double.infinity,
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 2),
-                    decoration: BoxDecoration(
-                      color: isError
-                          ? c.lineError
-                          : isActive
-                              ? c.lineActive
-                              : Colors.transparent,
-                    ),
-                    child: Text(
-                      '$lineNum',
-                      style: AppTheme.mono(
-                        size: fontSize - 1.5,
-                        height: (fontSize * lineHeight) / (fontSize - 1.5),
-                        color: isError
-                            ? c.error
-                            : isActive
-                                ? c.accentInk
-                                : c.inkDim,
-                        weight: isActive || isError ? FontWeight.w600 : FontWeight.w400,
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ),
+        SingleChildScrollView(
+          controller: _gutterScrollController,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(12, 12, 0, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: List.generate(lineCount, (i) {
+              final lineNum = i + 1;
+              final isError = _validation.errorLine == lineNum;
+              final isActive = _cursorLine == lineNum;
+              return Text(
+                '$lineNum',
+                style: AppTheme.mono(
+                  size: fontSize - 1.5,
+                  height: (fontSize * lineHeight) / (fontSize - 1.5),
+                  color: isError
+                      ? c.error
+                      : isActive
+                          ? c.accentInk
+                          : c.inkDim,
+                  weight: isActive || isError ? FontWeight.w600 : FontWeight.w400,
+                ),
+              );
+            }),
           ),
+        ),
         Expanded(child: textField),
       ],
     );
@@ -1103,12 +1391,14 @@ class _ToolBtn extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool accent;
+  final bool enabled;
   final VoidCallback onTap;
 
   const _ToolBtn({
     required this.icon,
     required this.label,
     this.accent = false,
+    this.enabled = true,
     required this.onTap,
   });
 
@@ -1116,30 +1406,33 @@ class _ToolBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          height: 50,
-          decoration: BoxDecoration(
-            color: accent ? c.accentSoft : c.surface,
-            border: Border.all(color: accent ? c.accentBorder.withValues(alpha: 0.4) : c.border),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 17, color: accent ? c.accentInk : c.ink),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: accent ? c.accentInk : c.inkMuted,
+      child: Opacity(
+        opacity: enabled ? 1.0 : 0.42,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            height: 50,
+            decoration: BoxDecoration(
+              color: accent ? c.accentSoft : c.surface,
+              border: Border.all(color: accent ? c.accentBorder.withValues(alpha: 0.4) : c.border),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 17, color: accent ? c.accentInk : c.ink),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: accent ? c.accentInk : c.inkMuted,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
