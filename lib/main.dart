@@ -1,15 +1,21 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter_localizations/flutter_localizations.dart' as fl;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'l10n/generated/app_localizations.dart';
 import 'models/json_document.dart';
+import 'providers/locale_provider.dart';
 import 'screens/editor_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/open_json_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/splash_screen.dart';
+import 'screens/tree_view_screen.dart';
+import 'screens/validate_screen.dart';
+import 'services/localization_service.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -28,7 +34,13 @@ class _JsonEditorAppState extends State<JsonEditorApp> {
   static const String _firstTimeKey = 'has_shown_hello_world_v1';
   static const String _recentFilesKey = 'recent_json_files_v1';
   static const String _onboardingCompletedKey = 'has_completed_onboarding_v1';
+  static const String _themeModeKey = 'theme_mode_v1';
+  static const String _editorFontSizeKey = 'editor_font_size_v1';
+  static const String _editorIndentSizeKey = 'editor_indent_size_v1';
+  static const String _editorShowLineNumbersKey = 'editor_show_line_numbers_v1';
+  static const String _editorWordWrapKey = 'editor_word_wrap_v1';
 
+  final LocaleProvider _localeProvider = LocaleProvider();
   ThemeMode _themeMode = ThemeMode.light;
   EditorSettings _editorSettings = const EditorSettings();
   final List<JsonDocument> _files = JsonDocument.sampleFiles();
@@ -43,8 +55,15 @@ class _JsonEditorAppState extends State<JsonEditorApp> {
     _loadPersistedState();
   }
 
+  @override
+  void dispose() {
+    _localeProvider.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadPersistedState() async {
     try {
+      await _localeProvider.loadSavedLocale();
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) return;
       final rawFiles = prefs.getString(_recentFilesKey);
@@ -70,9 +89,27 @@ class _JsonEditorAppState extends State<JsonEditorApp> {
         }
       }
       final completed = prefs.getBool(_onboardingCompletedKey) ?? false;
+      final savedTheme = prefs.getString(_themeModeKey);
+      ThemeMode loadedTheme = ThemeMode.light;
+      if (savedTheme != null) {
+        for (final mode in ThemeMode.values) {
+          if (mode.name == savedTheme) {
+            loadedTheme = mode;
+            break;
+          }
+        }
+      }
+      final loadedSettings = EditorSettings(
+        fontSize: prefs.getDouble(_editorFontSizeKey) ?? 13.5,
+        indentSize: prefs.getInt(_editorIndentSizeKey) ?? 2,
+        showLineNumbers: prefs.getBool(_editorShowLineNumbersKey) ?? true,
+        wordWrap: prefs.getBool(_editorWordWrapKey) ?? true,
+      );
       setState(() {
         _hasShownHelloWorld = prefs.getBool(_firstTimeKey) ?? false;
         _hasCompletedOnboarding = completed;
+        _themeMode = loadedTheme;
+        _editorSettings = loadedSettings;
         if (loaded != null && loaded.isNotEmpty) {
           _files
             ..clear()
@@ -131,6 +168,19 @@ class _JsonEditorAppState extends State<JsonEditorApp> {
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_onboardingCompletedKey, true);
+  }
+
+  Future<void> _persistThemeMode(ThemeMode mode) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_themeModeKey, mode.name);
+  }
+
+  Future<void> _persistEditorSettings(EditorSettings settings) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_editorFontSizeKey, settings.fontSize);
+    await prefs.setInt(_editorIndentSizeKey, settings.indentSize);
+    await prefs.setBool(_editorShowLineNumbersKey, settings.showLineNumbers);
+    await prefs.setBool(_editorWordWrapKey, settings.wordWrap);
   }
 
   void _saveDocument(JsonDocument doc) {
@@ -200,6 +250,40 @@ class _JsonEditorAppState extends State<JsonEditorApp> {
     _openEditor(context, doc);
   }
 
+  JsonDocument? get _activeDocument => _files.isNotEmpty ? _files.first : null;
+
+  void _openTreeView(BuildContext context) {
+    final doc = _activeDocument;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TreeViewScreen(
+          document: doc,
+          onOpenEditor: () {
+            Navigator.pop(context);
+            _openEditor(context, doc);
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openValidate(BuildContext context) {
+    final doc = _activeDocument;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ValidateScreen(
+          document: doc,
+          onOpenEditor: () {
+            Navigator.pop(context);
+            _openEditor(context, doc);
+          },
+        ),
+      ),
+    );
+  }
+
   void _openEditor(BuildContext context, JsonDocument? doc) {
     final isFirstTime = doc == null && !_hasShownHelloWorld;
     if (isFirstTime) {
@@ -221,13 +305,27 @@ class _JsonEditorAppState extends State<JsonEditorApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'JSON Editor',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: _themeMode,
-      home: AnimatedSwitcher(
+    return LocaleScope(
+      provider: _localeProvider,
+      child: ListenableBuilder(
+        listenable: _localeProvider,
+        builder: (context, _) {
+          return MaterialApp(
+            onGenerateTitle: (ctx) => AppLocalizations.of(ctx).appTitle,
+            debugShowCheckedModeBanner: false,
+            locale: _localeProvider.locale,
+            supportedLocales: LocalizationService.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              fl.GlobalMaterialLocalizations.delegate,
+              fl.GlobalWidgetsLocalizations.delegate,
+              fl.GlobalCupertinoLocalizations.delegate,
+            ],
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: _themeMode,
+            home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 350),
         transitionBuilder: (child, animation) {
           return FadeTransition(opacity: animation, child: child);
@@ -254,6 +352,8 @@ class _JsonEditorAppState extends State<JsonEditorApp> {
                       onSelectFile: (doc) => _openEditor(ctx, doc),
                       onOpenExternalFile: (doc) =>
                           _openExternalDocument(ctx, doc),
+                      onOpenTreeView: () => _openTreeView(ctx),
+                      onOpenValidate: () => _openValidate(ctx),
                       onOpenBrowse: () {
                         Navigator.push(
                           ctx,
@@ -276,18 +376,25 @@ class _JsonEditorAppState extends State<JsonEditorApp> {
                           MaterialPageRoute(
                             builder: (_) => SettingsScreen(
                               themeMode: _themeMode,
-                              onChanged: (mode) =>
-                                  setState(() => _themeMode = mode),
+                              onChanged: (mode) {
+                                setState(() => _themeMode = mode);
+                                _persistThemeMode(mode);
+                              },
                               editorSettings: _editorSettings,
-                              onEditorSettingsChanged: (s) =>
-                                  setState(() => _editorSettings = s),
+                              onEditorSettingsChanged: (s) {
+                                setState(() => _editorSettings = s);
+                                _persistEditorSettings(s);
+                              },
                             ),
                           ),
                         );
                       },
                     ),
                   ),
-      ),
-    );
+          ),
+        );
+      },
+    ),
+  );
   }
 }

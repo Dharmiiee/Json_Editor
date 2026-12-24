@@ -1,18 +1,33 @@
 import 'package:material_ui/material_ui.dart';
+import '../l10n/generated/app_localizations.dart';
 import '../models/json_document.dart';
 import '../theme/app_theme.dart';
 import '../widgets/liquid_glass.dart';
 
 enum _FileSortOption {
-  recentlyModified('Recently Modified'),
-  recentlyOpened('Recently Opened'),
-  nameAsc('Name: A–Z'),
-  nameDesc('Name: Z–A'),
-  oldestFirst('Oldest First'),
-  newestFirst('Newest First');
+  recentlyModified,
+  recentlyOpened,
+  nameAsc,
+  nameDesc,
+  oldestFirst,
+  newestFirst;
 
-  final String label;
-  const _FileSortOption(this.label);
+  String label(AppLocalizations l10n) {
+    switch (this) {
+      case _FileSortOption.recentlyModified:
+        return l10n.sortRecentlyModified;
+      case _FileSortOption.recentlyOpened:
+        return l10n.sortRecentlyOpened;
+      case _FileSortOption.nameAsc:
+        return l10n.sortNameAsc;
+      case _FileSortOption.nameDesc:
+        return l10n.sortNameDesc;
+      case _FileSortOption.oldestFirst:
+        return l10n.sortOldestFirst;
+      case _FileSortOption.newestFirst:
+        return l10n.sortNewestFirst;
+    }
+  }
 }
 
 class OpenJsonScreen extends StatefulWidget {
@@ -73,6 +88,7 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
     controller.selection = TextSelection.collapsed(offset: base.length);
     String? error;
 
+    final l10n = AppLocalizations.of(context);
     final result = await showDialog<String>(
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
@@ -80,7 +96,7 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
           final c = ctx.colors;
           return AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            title: const Text('Rename File'),
+            title: Text(l10n.filesRenameTitle),
             content: TextField(
               controller: controller,
               autofocus: true,
@@ -96,23 +112,23 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogCtx),
-                child: Text('Cancel', style: TextStyle(color: c.inkMuted)),
+                child: Text(l10n.commonCancel, style: TextStyle(color: c.inkMuted)),
               ),
               FilledButton(
                 onPressed: () {
                   var name = controller.text.trim();
                   if (name.isEmpty) {
-                    setDialogState(() => error = 'Filename cannot be empty.');
+                    setDialogState(() => error = l10n.filesRenameEmptyError);
                     return;
                   }
                   if (!name.toLowerCase().endsWith(ext)) name = '$name$ext';
                   if (RegExp(r'[\\/:*?"<>|]').hasMatch(name)) {
-                    setDialogState(() => error = 'Invalid characters in filename.');
+                    setDialogState(() => error = l10n.filesRenameInvalidCharsError);
                     return;
                   }
                   Navigator.pop(dialogCtx, name);
                 },
-                child: const Text('Rename'),
+                child: Text(l10n.commonRename),
               ),
             ],
           );
@@ -128,21 +144,22 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
   }
 
   Future<void> _deleteFlow(JsonDocument doc) async {
+    final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Delete File'),
-        content: Text('Are you sure you want to delete "${doc.name}"?'),
+        title: Text(l10n.filesDeleteTitle),
+        content: Text(l10n.filesDeleteConfirm(doc.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, false),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogCtx, true),
             style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-            child: const Text('Delete'),
+            child: Text(l10n.commonDelete),
           ),
         ],
       ),
@@ -156,6 +173,7 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = AppLocalizations.of(context);
     final query = _query.trim().toLowerCase();
     final filtered = widget.files
         .where((f) => query.isEmpty || f.name.toLowerCase().contains(query))
@@ -171,13 +189,13 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
           CompactGlassHeader(
             leading: LiquidGlassIconButton(
               icon: Icons.chevron_left_rounded,
-              tooltip: 'Back',
+              tooltip: l10n.commonBack,
               size: 28,
               iconSize: 18,
               onTap: () => Navigator.pop(context),
             ),
             title: Text(
-              'My Files',
+              l10n.filesTitle,
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
@@ -188,7 +206,9 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
             actions: [
               LiquidGlassIconButton(
                 icon: _isSearching ? Icons.close_rounded : Icons.search_rounded,
-                tooltip: _isSearching ? 'Close search' : 'Search files',
+                tooltip: _isSearching
+                    ? l10n.homeCloseSearch
+                    : l10n.homeSearchFiles,
                 size: 28,
                 iconSize: 17,
                 onTap: () => setState(() {
@@ -201,7 +221,7 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
               ),
               const SizedBox(width: 6),
               PopupMenuButton<_FileSortOption>(
-                tooltip: 'Sort files',
+                tooltip: l10n.filesSortTooltip,
                 icon: Icon(Icons.sort_rounded, size: 20, color: c.ink),
                 initialValue: _sortOption,
                 onSelected: (opt) => setState(() => _sortOption = opt),
@@ -209,7 +229,7 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
                     .map(
                       (opt) => PopupMenuItem(
                         value: opt,
-                        child: Text(opt.label),
+                        child: Text(opt.label(l10n)),
                       ),
                     )
                     .toList(),
@@ -243,7 +263,7 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
                         onChanged: (v) => setState(() => _query = v),
                         style: TextStyle(fontSize: 14, color: c.ink),
                         decoration: InputDecoration(
-                          hintText: 'Search JSON files...',
+                          hintText: l10n.homeSearchHint,
                           hintStyle: TextStyle(fontSize: 14, color: c.inkMuted),
                           border: InputBorder.none,
                           isDense: true,
@@ -276,7 +296,9 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
                             Icon(Icons.folder_off_outlined, size: 38, color: c.inkDim),
                             const SizedBox(height: 12),
                             Text(
-                              query.isEmpty ? 'No JSON files yet' : 'No matching files',
+                              query.isEmpty
+                                  ? l10n.filesEmptyTitle
+                                  : l10n.homeNoMatchingFiles,
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
@@ -286,8 +308,8 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
                             const SizedBox(height: 4),
                             Text(
                               query.isEmpty
-                                  ? 'Create a new file from the Home screen.'
-                                  : 'Try a different search term.',
+                                  ? l10n.filesEmptySubtitle
+                                  : l10n.filesNoMatchingSubtitle,
                               textAlign: TextAlign.center,
                               style: TextStyle(fontSize: 13.5, color: c.inkMuted),
                             ),
@@ -299,7 +321,7 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
                       children: [
                         if (recentFiles.isNotEmpty && query.isEmpty) ...[
-                          _SectionLabel('RECENT FILES', c),
+                          _SectionLabel(l10n.filesSectionRecent, c),
                           const SizedBox(height: 8),
                           for (final f in recentFiles) ...[
                             _buildFileTile(f, c),
@@ -309,10 +331,10 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
                         ],
                         Row(
                           children: [
-                            _SectionLabel('ALL FILES', c),
+                            _SectionLabel(l10n.filesSectionAll, c),
                             const Spacer(),
                             Text(
-                              _sortOption.label,
+                              _sortOption.label(l10n),
                               style: TextStyle(fontSize: 11.5, color: c.inkMuted),
                             ),
                           ],
@@ -393,11 +415,16 @@ class _OpenJsonScreenState extends State<OpenJsonScreen> {
                     _deleteFlow(f);
                   }
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'open', child: Text('Open')),
-                  PopupMenuItem(value: 'rename', child: Text('Rename')),
-                  PopupMenuItem(value: 'delete', child: Text('Delete')),
-                ],
+                itemBuilder: (_) {
+                  final l10n = AppLocalizations.of(context);
+                  return [
+                    PopupMenuItem(value: 'open', child: Text(l10n.commonOpen)),
+                    PopupMenuItem(
+                        value: 'rename', child: Text(l10n.commonRename)),
+                    PopupMenuItem(
+                        value: 'delete', child: Text(l10n.commonDelete)),
+                  ];
+                },
               ),
             ],
           ),

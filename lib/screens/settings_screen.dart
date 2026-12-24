@@ -1,8 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../l10n/generated/app_localizations.dart';
 import '../theme/app_theme.dart';
+import '../widgets/json_editor_logo.dart';
 import '../widgets/liquid_glass.dart';
+import 'language_screen.dart';
+import 'subscription_screen.dart';
 
 class EditorSettings {
   final double fontSize;
@@ -55,6 +59,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static const String _appName = 'JSON Editor';
   static const String _appVersion = '1.0.0';
   static const String _supportEmail = 'support@jsoneditor.app';
+  static const String _appStoreUrl =
+      'https://play.google.com/store/apps/details?id=com.jsoneditor.app';
+  static const MethodChannel _shareChannel =
+      MethodChannel('com.jsoneditor.app/share');
 
   String _selectedLanguage = 'English';
 
@@ -119,233 +127,151 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _showLanguageSheet() {
-    final c = context.colors;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LanguageScreen(
+          initialLanguage: _selectedLanguage,
+          onChanged: _saveLanguage,
+        ),
       ),
-      builder: (sheetCtx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                  child: Text(
-                    'Select Language',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: c.ink,
-                    ),
-                  ),
-                ),
-                Divider(color: c.border, height: 1),
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: _languages.length,
-                    itemBuilder: (_, index) {
-                      final lang = _languages[index];
-                      final isSelected = lang == _selectedLanguage;
-                      return ListTile(
-                        title: Text(
-                          lang,
-                          style: TextStyle(
-                            color: c.ink,
-                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                          ),
-                        ),
-                        trailing: isSelected
-                            ? Icon(Icons.check_rounded, color: c.accent)
-                            : null,
-                        onTap: () {
-                          _saveLanguage(lang);
-                          Navigator.pop(sheetCtx);
-                          _showSnackBar('Language set to $lang');
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
   void _showSubscriptionSheet() {
-    final c = context.colors;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const SubscriptionScreen(),
       ),
-      builder: (sheetCtx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: c.accentSoft,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        Icons.workspace_premium_rounded,
-                        color: c.accentInk,
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'JSON Editor PRO',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: c.ink,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Unlock all features',
-                            style: TextStyle(fontSize: 13, color: c.inkMuted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                const _ProFeatureRow(text: 'Ad-free editing experience'),
-                const _ProFeatureRow(text: 'Unlimited large JSON files'),
-                const _ProFeatureRow(text: 'Advanced schema validation & tools'),
-                const _ProFeatureRow(text: 'Priority support & future updates'),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: c.accent,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onPressed: () {
-                      Navigator.pop(sheetCtx);
-                      _showSnackBar('Subscriptions will be available soon.');
-                    },
-                    child: const Text(
-                      'Upgrade to PRO',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
   void _showContactSheet() {
     final c = context.colors;
-    showModalBottomSheet<void>(
+    final l10n = AppLocalizations.of(context);
+    showDialog<void>(
       context: context,
-      backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Contact Us',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: c.ink,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Have a question, bug report, or feature request? Reach out to our team.',
-                  style: TextStyle(fontSize: 14, color: c.inkMuted, height: 1.4),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: c.canvas,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.email_outlined, color: c.ink, size: 20),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          _supportEmail,
-                          style: TextStyle(color: c.ink, fontSize: 14),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          Clipboard.setData(const ClipboardData(text: _supportEmail));
-                          Navigator.pop(sheetCtx);
-                          _showSnackBar('Email copied to clipboard');
-                        },
-                        child: Text(
-                          'Copy',
-                          style: TextStyle(color: c.accentInk),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+      builder: (dialogCtx) {
+        return AlertDialog(
+          backgroundColor: c.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: c.border),
+          ),
+          title: Text(
+            l10n.settingsContactUs,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: c.ink,
             ),
           ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.settingsContactDesc,
+                style: TextStyle(fontSize: 14, color: c.inkMuted, height: 1.4),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: c.canvas,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: c.border),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.email_outlined, color: c.ink, size: 20),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SelectableText(
+                        _supportEmail,
+                        style: TextStyle(color: c.ink, fontSize: 14),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: Text(l10n.commonClose, style: TextStyle(color: c.inkMuted)),
+            ),
+            TextButton(
+              onPressed: () {
+                Clipboard.setData(const ClipboardData(text: _supportEmail));
+                Navigator.pop(dialogCtx);
+                _showSnackBar(l10n.settingsEmailCopied);
+              },
+              style: TextButton.styleFrom(
+                backgroundColor: c.accent,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              ),
+              child: Text(
+                l10n.settingsCopyEmail,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
         );
       },
     );
   }
 
-  void _shareApp() {
-    const shareText = 'Check out $_appName — a fast, clean mobile JSON editor!';
-    Clipboard.setData(const ClipboardData(text: shareText));
-    _showSnackBar('Share link copied to clipboard');
+  Future<void> _shareApp() async {
+    final l10n = AppLocalizations.of(context);
+    const shareText =
+        'Check out JSON Editor — a simple and powerful way to create, edit and explore JSON files.\n$_appStoreUrl';
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.42),
+      builder: (sheetCtx) => _ShareDialog(
+        shareUrl: _appStoreUrl,
+        onSharePlatform: (platformName) async {
+          Navigator.pop(sheetCtx);
+          try {
+            await _shareChannel.invokeMethod<void>('shareText', {
+              'text': shareText,
+              'subject': _appName,
+            });
+          } catch (_) {
+            await Clipboard.setData(const ClipboardData(text: shareText));
+            if (mounted) {
+              _showSnackBar(l10n.settingsLinkCopied);
+            }
+          }
+        },
+        onCopyLink: () async {
+          try {
+            await Clipboard.setData(const ClipboardData(text: _appStoreUrl));
+            if (mounted) {
+              _showSnackBar(l10n.settingsLinkCopied);
+            }
+          } catch (_) {
+            if (mounted) {
+              _showSnackBar(l10n.settingsLinkCopyFailed);
+            }
+          }
+        },
+      ),
+    );
   }
 
   void _showRateUsDialog() {
     final c = context.colors;
+    final l10n = AppLocalizations.of(context);
     int selectedStars = 5;
     showDialog<void>(
       context: context,
@@ -359,14 +285,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 side: BorderSide(color: c.border),
               ),
               title: Text(
-                'Rate $_appName',
+                l10n.settingsRateTitle(_appName),
                 style: TextStyle(color: c.ink, fontWeight: FontWeight.w700),
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Enjoying the app? Tap a star to rate your experience.',
+                    l10n.settingsRateDesc,
                     style: TextStyle(color: c.inkMuted, fontSize: 14),
                   ),
                   const SizedBox(height: 16),
@@ -391,14 +317,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogCtx),
-                  child: Text('Cancel', style: TextStyle(color: c.inkMuted)),
+                  child: Text(l10n.commonCancel, style: TextStyle(color: c.inkMuted)),
                 ),
                 TextButton(
                   onPressed: () {
                     Navigator.pop(dialogCtx);
-                    _showSnackBar('Thanks for rating us $selectedStars/5!');
+                    _showSnackBar(l10n.settingsRateThanks(selectedStars));
                   },
-                  child: Text('Submit', style: TextStyle(color: c.accentInk)),
+                  child: Text(l10n.commonSubmit, style: TextStyle(color: c.accentInk)),
                 ),
               ],
             );
@@ -409,84 +335,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _showLegalSheet() {
-    final c = context.colors;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: c.surface,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const _LegalScreen(appName: _appName),
       ),
-      builder: (sheetCtx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Privacy Policy & Terms',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: c.ink,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Privacy Policy',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: c.ink,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'All JSON files and preferences are stored locally on your device. $_appName does not upload or share your files with third parties.',
-                  style: TextStyle(fontSize: 13.5, color: c.inkMuted, height: 1.45),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'Terms and Conditions',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: c.ink,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '$_appName is provided "as is" without warranties of any kind. Always keep backups of critical data files.',
-                  style: TextStyle(fontSize: 13.5, color: c.inkMuted, height: 1.45),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  height: 44,
-                  child: TextButton(
-                    onPressed: () => Navigator.pop(sheetCtx),
-                    style: TextButton.styleFrom(
-                      backgroundColor: c.canvas,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(color: c.border),
-                      ),
-                    ),
-                    child: Text('Close', style: TextStyle(color: c.ink)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
   void _showAboutDialog() {
     final c = context.colors;
+    final l10n = AppLocalizations.of(context);
     showDialog<void>(
       context: context,
       builder: (dialogCtx) {
@@ -498,7 +357,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           title: Row(
             children: [
-              Icon(Icons.data_object_rounded, color: c.accent, size: 24),
+              const JsonEditorLogo(size: 40),
               const SizedBox(width: 10),
               Text(
                 _appName,
@@ -507,13 +366,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
           content: Text(
-            'A clean, fast mobile JSON Editor with live syntax highlighting, validation, and customizable themes.\n\nVersion $_appVersion',
+            l10n.settingsAboutBody(_appVersion),
             style: TextStyle(color: c.inkMuted, fontSize: 14, height: 1.45),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogCtx),
-              child: Text('OK', style: TextStyle(color: c.accentInk)),
+              child: Text(l10n.commonOk, style: TextStyle(color: c.accentInk)),
             ),
           ],
         );
@@ -524,6 +383,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = AppLocalizations.of(context);
     final canPop = Navigator.canPop(context);
     return Scaffold(
       backgroundColor: c.canvas,
@@ -533,12 +393,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             leading: canPop
                 ? LiquidGlassIconButton(
                     icon: Icons.chevron_left_rounded,
-                    tooltip: 'Back',
+                    tooltip: l10n.commonBack,
                     onTap: () => Navigator.pop(context),
                   )
                 : null,
             title: Text(
-              'Settings',
+              l10n.settingsTitle,
               style: TextStyle(
                 fontSize: 16.5,
                 fontWeight: FontWeight.w700,
@@ -549,62 +409,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
               children: [
                 _SettingsCard(
                   icon: Icons.palette_outlined,
-                  title: 'Appearance',
+                  title: l10n.settingsAppearance,
                   onTap: _openAppearance,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 _SettingsCard(
                   icon: Icons.language_rounded,
-                  title: 'Language',
+                  title: l10n.settingsLanguage,
                   onTap: _showLanguageSheet,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 _SettingsCard(
                   icon: Icons.workspace_premium_outlined,
-                  title: 'Subscription / PRO',
-                  subtitle: 'Unlock all features',
+                  title: l10n.settingsSubscription,
+                  subtitle: l10n.settingsSubscriptionSubtitle,
                   onTap: _showSubscriptionSheet,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 _SettingsCard(
                   icon: Icons.mail_outline_rounded,
-                  title: 'Contact Us',
+                  title: l10n.settingsContactUs,
                   onTap: _showContactSheet,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 _SettingsCard(
                   icon: Icons.share_outlined,
-                  title: 'Share App',
+                  title: l10n.settingsShareApp,
                   onTap: _shareApp,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 _SettingsCard(
                   icon: Icons.star_outline_rounded,
-                  title: 'Rate Us',
+                  title: l10n.settingsRateUs,
                   onTap: _showRateUsDialog,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 _SettingsCard(
                   icon: Icons.description_outlined,
-                  title: 'Privacy Policy & Terms and Conditions',
+                  title: l10n.settingsLegal,
                   onTap: _showLegalSheet,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 _SettingsCard(
                   icon: Icons.info_outline_rounded,
-                  title: 'About App',
+                  title: l10n.settingsAboutApp,
                   onTap: _showAboutDialog,
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
                 Center(
                   child: Text(
                     '$_appName v$_appVersion',
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 12,
                       color: c.inkMuted,
                       letterSpacing: 0.2,
                     ),
@@ -637,21 +497,30 @@ class _SettingsCard extends StatelessWidget {
     final c = context.colors;
     return Material(
       color: c.surface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 58),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          constraints: const BoxConstraints(minHeight: 50),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: c.border, width: 1),
           ),
           child: Row(
             children: [
-              Icon(icon, color: c.ink, size: 22),
-              const SizedBox(width: 14),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: c.accentSoft,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, color: c.accent, size: 18),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -660,18 +529,18 @@ class _SettingsCard extends StatelessWidget {
                     Text(
                       title,
                       style: TextStyle(
-                        fontSize: 15.5,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w500,
                         color: c.ink,
-                        height: 1.25,
+                        height: 1.2,
                       ),
                     ),
                     if (subtitle != null) ...[
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 2),
                       Text(
                         subtitle!,
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 12,
                           color: c.inkMuted,
                           height: 1.2,
                         ),
@@ -684,7 +553,7 @@ class _SettingsCard extends StatelessWidget {
               Icon(
                 Icons.chevron_right_rounded,
                 color: c.inkMuted,
-                size: 22,
+                size: 18,
               ),
             ],
           ),
@@ -719,8 +588,8 @@ class _ProFeatureRow extends StatelessWidget {
   }
 }
 
-/// Preserved existing Appearance & Editor Preferences screen.
-class AppearanceSettingsScreen extends StatelessWidget {
+/// Appearance & Editor Preferences screen.
+class AppearanceSettingsScreen extends StatefulWidget {
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onChanged;
   final EditorSettings editorSettings;
@@ -735,8 +604,45 @@ class AppearanceSettingsScreen extends StatelessWidget {
   });
 
   @override
+  State<AppearanceSettingsScreen> createState() => _AppearanceSettingsScreenState();
+}
+
+class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
+  late ThemeMode _themeMode;
+  late EditorSettings _editorSettings;
+
+  @override
+  void initState() {
+    super.initState();
+    _themeMode = widget.themeMode;
+    _editorSettings = widget.editorSettings;
+  }
+
+  @override
+  void didUpdateWidget(covariant AppearanceSettingsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.themeMode != widget.themeMode) {
+      _themeMode = widget.themeMode;
+    }
+    if (oldWidget.editorSettings != widget.editorSettings) {
+      _editorSettings = widget.editorSettings;
+    }
+  }
+
+  void _updateTheme(ThemeMode mode) {
+    setState(() => _themeMode = mode);
+    widget.onChanged(mode);
+  }
+
+  void _updateEditorSettings(EditorSettings next) {
+    setState(() => _editorSettings = next);
+    widget.onEditorSettingsChanged(next);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: c.canvas,
       body: Column(
@@ -744,11 +650,11 @@ class AppearanceSettingsScreen extends StatelessWidget {
           CompactGlassHeader(
             leading: LiquidGlassIconButton(
               icon: Icons.chevron_left_rounded,
-              tooltip: 'Back',
+              tooltip: l10n.commonBack,
               onTap: () => Navigator.pop(context),
             ),
             title: Text(
-              'Appearance',
+              l10n.settingsAppearance,
               style: TextStyle(
                 fontSize: 16.5,
                 fontWeight: FontWeight.w700,
@@ -759,159 +665,156 @@ class AppearanceSettingsScreen extends StatelessWidget {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
                 Text(
-                  'Appearance',
+                  l10n.appearanceSubtitle,
+                  style: TextStyle(fontSize: 13.5, color: c.inkMuted),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  l10n.appearanceThemeSection,
                   style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: c.ink,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.6,
+                    color: c.accentInk,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Choose how JSON Editor looks on this device.',
-                  style: TextStyle(fontSize: 14, color: c.inkMuted),
-                ),
-                const SizedBox(height: 17),
-                Text('APP THEME', style: AppTheme.mono(size: 11, color: c.accentInk)),
                 const SizedBox(height: 8),
                 _ThemeOptionTile(
-                  icon: Icons.smartphone,
-                  title: 'System',
-                  subtitle: 'Match your device appearance',
-                  selected: themeMode == ThemeMode.system,
-                  onTap: () => onChanged(ThemeMode.system),
+                  icon: Icons.smartphone_rounded,
+                  title: l10n.appearanceSystem,
+                  subtitle: l10n.appearanceSystemSubtitle,
+                  selected: _themeMode == ThemeMode.system,
+                  onTap: () => _updateTheme(ThemeMode.system),
                 ),
                 const SizedBox(height: 8),
                 _ThemeOptionTile(
                   icon: Icons.dark_mode_outlined,
-                  title: 'Dark',
-                  subtitle: 'Low-glare editor and menus',
-                  selected: themeMode == ThemeMode.dark,
-                  onTap: () => onChanged(ThemeMode.dark),
+                  title: l10n.appearanceDark,
+                  subtitle: l10n.appearanceDarkSubtitle,
+                  selected: _themeMode == ThemeMode.dark,
+                  onTap: () => _updateTheme(ThemeMode.dark),
                 ),
                 const SizedBox(height: 8),
                 _ThemeOptionTile(
                   icon: Icons.light_mode_outlined,
-                  title: 'Light',
-                  subtitle: 'Bright canvas and high contrast',
-                  selected: themeMode == ThemeMode.light,
-                  onTap: () => onChanged(ThemeMode.light),
+                  title: l10n.appearanceLight,
+                  subtitle: l10n.appearanceLightSubtitle,
+                  selected: _themeMode == ThemeMode.light,
+                  onTap: () => _updateTheme(ThemeMode.light),
                 ),
                 const SizedBox(height: 20),
-                Text('EDITOR PREFERENCES', style: AppTheme.mono(size: 11, color: c.accentInk)),
+                Text(
+                  l10n.appearanceEditorSection,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.6,
+                    color: c.accentInk,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
                     color: c.surface,
                     border: Border.all(color: c.border),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(
                     children: [
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Font size', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.ink)),
-                          Text('${editorSettings.fontSize.toInt()} px', style: AppTheme.mono(size: 12, color: c.accentInk)),
+                          Text(
+                            l10n.appearanceFontSize,
+                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: c.ink),
+                          ),
+                          Text(
+                            '${_editorSettings.fontSize.toInt()} px',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.1,
+                              color: c.accentInk,
+                            ),
+                          ),
                         ],
                       ),
-                      Slider(
-                        value: editorSettings.fontSize,
-                        min: 11,
-                        max: 20,
-                        divisions: 9,
-                        activeColor: c.accent,
-                        onChanged: (v) => onEditorSettingsChanged(editorSettings.copyWith(fontSize: v)),
+                      SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          activeTrackColor: c.accent,
+                          inactiveTrackColor: c.border,
+                          thumbColor: c.accent,
+                          overlayColor: c.accentSoft,
+                          trackHeight: 3,
+                        ),
+                        child: Slider(
+                          value: _editorSettings.fontSize.clamp(11.0, 20.0),
+                          min: 11,
+                          max: 20,
+                          divisions: 9,
+                          onChanged: (v) => _updateEditorSettings(_editorSettings.copyWith(fontSize: v)),
+                        ),
                       ),
-                      Divider(color: c.border),
+                      Divider(color: c.border, height: 18),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Indentation', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.ink)),
-                          SegmentedButton<int>(
-                            segments: const [
-                              ButtonSegment(value: 2, label: Text('2 spaces')),
-                              ButtonSegment(value: 4, label: Text('4 spaces')),
+                          Text(
+                            l10n.appearanceIndentation,
+                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: c.ink),
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _IndentOptionButton(
+                                label: l10n.appearanceSpaces(2),
+                                selected: _editorSettings.indentSize == 2,
+                                onTap: () => _updateEditorSettings(_editorSettings.copyWith(indentSize: 2)),
+                              ),
+                              const SizedBox(width: 8),
+                              _IndentOptionButton(
+                                label: l10n.appearanceSpaces(4),
+                                selected: _editorSettings.indentSize == 4,
+                                onTap: () => _updateEditorSettings(_editorSettings.copyWith(indentSize: 4)),
+                              ),
                             ],
-                            selected: {editorSettings.indentSize},
-                            onSelectionChanged: (s) => onEditorSettingsChanged(editorSettings.copyWith(indentSize: s.first)),
                           ),
                         ],
                       ),
-                      Divider(color: c.border),
+                      Divider(color: c.border, height: 18),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: Text('Line numbers', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.ink)),
-                        value: editorSettings.showLineNumbers,
-                        activeThumbColor: c.accent,
-                        onChanged: (v) => onEditorSettingsChanged(editorSettings.copyWith(showLineNumbers: v)),
+                        dense: true,
+                        title: Text(
+                          l10n.appearanceLineNumbers,
+                          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: c.ink),
+                        ),
+                        value: _editorSettings.showLineNumbers,
+                        activeThumbColor: Colors.white,
+                        activeTrackColor: c.accent,
+                        inactiveThumbColor: c.inkMuted,
+                        inactiveTrackColor: c.border,
+                        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+                        onChanged: (v) => _updateEditorSettings(_editorSettings.copyWith(showLineNumbers: v)),
                       ),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: Text('Word wrap', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.ink)),
-                        value: editorSettings.wordWrap,
-                        activeThumbColor: c.accent,
-                        onChanged: (v) => onEditorSettingsChanged(editorSettings.copyWith(wordWrap: v)),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 17),
-                Container(
-                  padding: const EdgeInsets.all(13),
-                  decoration: BoxDecoration(
-                    color: c.editorBg,
-                    border: Border.all(color: c.border),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('EDITOR PREVIEW', style: AppTheme.mono(size: 11, color: c.accentInk)),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF22263A),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('DARK', style: AppTheme.mono(size: 10, color: const Color(0xFFEEF0FF))),
-                                  const SizedBox(height: 8),
-                                  Text('{ "ok": true }', style: AppTheme.mono(size: 12, color: const Color(0xFF8BE4B2))),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: const Color(0xFFD8DFEA)),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('LIGHT', style: AppTheme.mono(size: 10, color: const Color(0xFF172033))),
-                                  const SizedBox(height: 8),
-                                  Text('{ "ok": true }', style: AppTheme.mono(size: 12, color: const Color(0xFF136D46))),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
+                        dense: true,
+                        title: Text(
+                          l10n.appearanceWordWrap,
+                          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: c.ink),
+                        ),
+                        value: _editorSettings.wordWrap,
+                        activeThumbColor: Colors.white,
+                        activeTrackColor: c.accent,
+                        inactiveThumbColor: c.inkMuted,
+                        inactiveTrackColor: c.border,
+                        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+                        onChanged: (v) => _updateEditorSettings(_editorSettings.copyWith(wordWrap: v)),
                       ),
                     ],
                   ),
@@ -920,6 +823,58 @@ class AppearanceSettingsScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _IndentOptionButton extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _IndentOptionButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Material(
+      color: selected ? c.accent : c.surface,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected ? c.accent : c.border,
+              width: 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected) ...[
+                const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? Colors.white : c.inkMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -943,48 +898,459 @@ class _ThemeOptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 65),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        decoration: BoxDecoration(
-          color: selected ? c.accentSoft : c.surface,
-          border: Border.all(color: selected ? c.accentBorder : c.border),
-          borderRadius: BorderRadius.circular(12),
+    return Material(
+      color: selected ? c.accentSoft : c.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            border: Border.all(color: selected ? c.accentBorder : c.border),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: selected ? c.accent : c.inkMuted),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: c.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 12, color: c.inkMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? c.accent : c.inkMuted,
+                    width: selected ? 1.5 : 1,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: selected
+                    ? Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: c.accent,
+                          shape: BoxShape.circle,
+                        ),
+                      )
+                    : null,
+              ),
+            ],
+          ),
         ),
-        child: Row(
+      ),
+    );
+  }
+}
+
+class _LegalScreen extends StatelessWidget {
+  final String appName;
+
+  const _LegalScreen({required this.appName});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l10n = AppLocalizations.of(context);
+
+    return Scaffold(
+      backgroundColor: c.canvas,
+      body: GlassBackdrop(
+        child: Column(
           children: [
-            Icon(icon, size: 20, color: selected ? c.accentInk : c.inkMuted),
-            const SizedBox(width: 11),
+            GlassBar(
+              bottomBorder: true,
+              child: SafeArea(
+                bottom: false,
+                child: SizedBox(
+                  height: 54,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: Icon(Icons.arrow_back_ios_new_rounded,
+                            size: 19, color: c.ink),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                      Expanded(
+                        child: Text(
+                          l10n.legalTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.3,
+                            color: c.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
                 children: [
-                  Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.ink)),
-                  const SizedBox(height: 4),
-                  Text(subtitle, style: TextStyle(fontSize: 12, color: c.inkMuted)),
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.legalPrivacyTitle,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: c.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.legalPrivacyBody(appName),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: c.inkMuted,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.legalTermsTitle,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: c.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.legalTermsBody(appName),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: c.inkMuted,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
-            Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: selected ? c.accentInk : c.inkMuted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SharePlatform {
+  final String name;
+  final String glyph;
+  final Color color;
+  final Color bgTint;
+  final IconData? icon;
+
+  const _SharePlatform({
+    required this.name,
+    required this.glyph,
+    required this.color,
+    required this.bgTint,
+    this.icon,
+  });
+}
+
+class _ShareDialog extends StatelessWidget {
+  final String shareUrl;
+  final ValueChanged<String> onSharePlatform;
+  final VoidCallback onCopyLink;
+
+  const _ShareDialog({
+    required this.shareUrl,
+    required this.onSharePlatform,
+    required this.onCopyLink,
+  });
+
+  static const List<_SharePlatform> _platforms = [
+    _SharePlatform(
+      name: 'Facebook',
+      glyph: 'f',
+      color: Color(0xFF1877F2),
+      bgTint: Color(0xFFEAF2FE),
+    ),
+    _SharePlatform(
+      name: 'Instagram',
+      glyph: '',
+      color: Color(0xFFE4405F),
+      bgTint: Color(0xFFFDECF2),
+      icon: Icons.camera_alt_outlined,
+    ),
+    _SharePlatform(
+      name: 'X',
+      glyph: '𝕏',
+      color: Color(0xFF111827),
+      bgTint: Color(0xFFECEEF1),
+    ),
+    _SharePlatform(
+      name: 'WhatsApp',
+      glyph: '',
+      color: Color(0xFF25D366),
+      bgTint: Color(0xFFE9FBEF),
+      icon: Icons.chat_bubble_outline_rounded,
+    ),
+    _SharePlatform(
+      name: 'Snapchat',
+      glyph: '',
+      color: Color(0xFF171717),
+      bgTint: Color(0xFFFFFCE0),
+      icon: Icons.notifications_none_rounded,
+    ),
+    _SharePlatform(
+      name: 'Pinterest',
+      glyph: 'P',
+      color: Color(0xFFBD081C),
+      bgTint: Color(0xFFFCECEE),
+    ),
+    _SharePlatform(
+      name: 'Telegram',
+      glyph: '',
+      color: Color(0xFF26A5E4),
+      bgTint: Color(0xFFE8F6FD),
+      icon: Icons.send_rounded,
+    ),
+    _SharePlatform(
+      name: 'Reddit',
+      glyph: '',
+      color: Color(0xFFFF4500),
+      bgTint: Color(0xFFFFF0EA),
+      icon: Icons.forum_outlined,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(top: BorderSide(color: c.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: c.borderStrong,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
               ),
-              alignment: Alignment.center,
-              child: selected
-                  ? Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(color: c.accentInk, shape: BoxShape.circle),
-                    )
-                  : null,
+              const SizedBox(height: 12),
+              // Header
+            Row(
+              children: [
+                Text(
+                  l10n.commonShare,
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                    color: c.ink,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: l10n.commonClose,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => Navigator.pop(context),
+                  icon: Icon(Icons.close_rounded, size: 22, color: c.ink),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // 4-column social sharing grid
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _platforms.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4,
+                mainAxisSpacing: 16,
+                crossAxisSpacing: 8,
+                childAspectRatio: 0.78,
+              ),
+              itemBuilder: (_, index) {
+                final platform = _platforms[index];
+                final isX = platform.name == 'X';
+                final isSnapchat = platform.name == 'Snapchat';
+                final circleBg = isDark
+                    ? platform.color.withValues(alpha: 0.16)
+                    : platform.bgTint;
+                final iconColor = isX && isDark ? c.ink : platform.color;
+
+                return InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => onSharePlatform(platform.name),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: circleBg,
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: isSnapchat
+                            ? Container(
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFFC00),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.notifications_none_rounded,
+                                  size: 18,
+                                  color: Color(0xFF171717),
+                                ),
+                              )
+                            : platform.icon != null
+                                ? Icon(
+                                    platform.icon,
+                                    size: 24,
+                                    color: iconColor,
+                                  )
+                                : Text(
+                                    platform.glyph,
+                                    style: TextStyle(
+                                      fontSize: 23,
+                                      fontWeight: FontWeight.w800,
+                                      color: iconColor,
+                                      height: 1,
+                                    ),
+                                  ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        platform.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: c.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 20),
+
+            // Page Link section
+            Text(
+              l10n.settingsPageLink,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: c.ink,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+              decoration: BoxDecoration(
+                color: c.canvas,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: c.border),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      shareUrl,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: c.inkMuted,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l10n.settingsCopyLink,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onCopyLink,
+                    icon: Icon(
+                      Icons.copy_rounded,
+                      size: 18,
+                      color: c.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
+          ),
         ),
       ),
     );

@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import '../l10n/generated/app_localizations.dart';
 import '../models/json_document.dart';
 import 'settings_screen.dart';
 import '../theme/app_theme.dart';
@@ -85,6 +86,15 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant EditorScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.editorSettings.indentSize !=
+        oldWidget.editorSettings.indentSize) {
+      _indentSize = widget.editorSettings.indentSize;
+    }
+  }
+
+  @override
   void dispose() {
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
@@ -129,7 +139,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   void _undo() {
     if (_history.isEmpty) {
-      _toast('Nothing to undo');
+      _toast(AppLocalizations.of(context).editorNothingToUndo);
       return;
     }
     final current = _controller.value.copyWith(composing: TextRange.empty);
@@ -140,7 +150,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   void _redo() {
     if (_redoStack.isEmpty) {
-      _toast('Nothing to redo');
+      _toast(AppLocalizations.of(context).editorNothingToRedo);
       return;
     }
     final current = _controller.value.copyWith(composing: TextRange.empty);
@@ -296,9 +306,9 @@ class _EditorScreenState extends State<EditorScreen> {
           _isApplyingHistory = false;
         }
       }
-      _toast('Formatted with $_indentSize spaces');
+      _toast(AppLocalizations.of(context).editorFormattedWith(_indentSize));
     } catch (_) {
-      _toast('Fix syntax errors before formatting');
+      _toast(AppLocalizations.of(context).editorFixBeforeFormat);
     }
   }
 
@@ -326,14 +336,15 @@ class _EditorScreenState extends State<EditorScreen> {
           _isApplyingHistory = false;
         }
       }
-      _toast('Minified JSON');
+      _toast(AppLocalizations.of(context).editorMinified);
     } catch (_) {
-      _toast('Fix syntax errors before minifying');
+      _toast(AppLocalizations.of(context).editorFixBeforeMinify);
     }
   }
 
   Future<void> _confirmDeleteFlow() async {
     final c = context.colors;
+    final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -343,7 +354,7 @@ class _EditorScreenState extends State<EditorScreen> {
           side: BorderSide(color: c.borderStrong),
         ),
         title: Text(
-          'Delete "$_docName"?',
+          l10n.editorDeleteConfirmTitle(_docName),
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
@@ -351,18 +362,18 @@ class _EditorScreenState extends State<EditorScreen> {
           ),
         ),
         content: Text(
-          'This will permanently remove this file from JSON Editor.',
+          l10n.editorDeleteConfirmBody,
           style: TextStyle(fontSize: 13.5, color: c.inkMuted),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancel', style: TextStyle(color: c.inkMuted)),
+            child: Text(l10n.commonCancel, style: TextStyle(color: c.inkMuted)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
-              'Delete',
+              l10n.commonDelete,
               style: TextStyle(color: c.error, fontWeight: FontWeight.w600),
             ),
           ),
@@ -389,7 +400,8 @@ class _EditorScreenState extends State<EditorScreen> {
           fileName: _docName,
           byteSize: byteSize,
           onCopy: _copyJson,
-          onShareDest: (dest) => _toast('Shared $_docName via $dest'),
+          onShareDest: (dest) =>
+              _toast(AppLocalizations.of(context).editorSharedVia(_docName, dest)),
         );
       case 'delete':
         _confirmDeleteFlow();
@@ -426,7 +438,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   void _copyJson() {
     Clipboard.setData(ClipboardData(text: _controller.text));
-    _toast('Copied JSON to clipboard');
+    _toast(AppLocalizations.of(context).editorCopiedJson);
   }
 
   Future<void> _renameFlow() async {
@@ -439,10 +451,12 @@ class _EditorScreenState extends State<EditorScreen> {
     setState(() {
       _docName = result.fileName;
     });
-    _toast('Renamed to ${result.fileName}');
+    if (!mounted) return;
+    _toast(AppLocalizations.of(context).editorRenamedTo(result.fileName));
   }
 
   Future<void> _saveFlow() async {
+    final l10n = AppLocalizations.of(context);
     final result = await showSaveJsonDialog(context, initialName: _docName);
     if (result == null) return;
     final finalName = result.fileName;
@@ -451,7 +465,7 @@ class _EditorScreenState extends State<EditorScreen> {
       try {
         final bytes = utf8.encode(_controller.text);
         final outputPath = await FilePicker.platform.saveFile(
-          dialogTitle: 'Save JSON',
+          dialogTitle: l10n.sheetSaveJson,
           fileName: finalName,
           type: FileType.custom,
           allowedExtensions: const ['json'],
@@ -466,10 +480,10 @@ class _EditorScreenState extends State<EditorScreen> {
           _savedContent = _controller.text;
           _isNewDoc = false;
         });
-        _toast('Saved $finalName to device');
+        _toast(l10n.editorSavedToDevice(finalName));
       } catch (e) {
         if (!mounted) return;
-        _toast('Failed to save to device: $e');
+        _toast(l10n.editorFailedSaveDevice(e.toString()));
       }
       return;
     }
@@ -500,25 +514,26 @@ class _EditorScreenState extends State<EditorScreen> {
         _savedContent = _controller.text;
         _isNewDoc = false;
       });
-      _toast('Saved $finalName in app');
+      _toast(l10n.editorSavedInApp(finalName));
     } catch (e) {
       if (!mounted) return;
-      _toast('Failed to save file: $e');
+      _toast(l10n.editorFailedSave(e.toString()));
     }
   }
 
   void _validateNow() {
+    final l10n = AppLocalizations.of(context);
     final latest = JsonValidationResult.validate(_controller.text, isNewDraft: false);
     setState(() {
       _validation = latest;
       _controller.errorLine = latest.errorLine;
     });
     if (latest.status == ValidationStatus.valid) {
-      _toast('Valid JSON');
+      _toast(l10n.editorValidJson);
     } else if (latest.status == ValidationStatus.draft) {
-      _toast('Editor is empty');
+      _toast(l10n.editorEmpty);
     } else {
-      _toast(latest.errorTitle ?? 'Syntax error found');
+      _toast(latest.errorTitle ?? l10n.editorSyntaxError);
     }
   }
 
@@ -526,7 +541,7 @@ class _EditorScreenState extends State<EditorScreen> {
     setState(() {
       _indentSize = _indentSize == 2 ? 4 : 2;
     });
-    _toast('Indentation set to $_indentSize spaces');
+    _toast(AppLocalizations.of(context).editorIndentSet(_indentSize));
   }
 
   int _countSearchMatches() {
@@ -539,6 +554,7 @@ class _EditorScreenState extends State<EditorScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = AppLocalizations.of(context);
     _controller.colors = c;
 
     final isDirty = _controller.text != _savedContent;
@@ -557,7 +573,7 @@ class _EditorScreenState extends State<EditorScreen> {
                 children: [
                   _HeaderBtn(
                     icon: Icons.chevron_left_rounded,
-                    tooltip: 'Back',
+                    tooltip: l10n.commonBack,
                     onTap: () => Navigator.pop(context),
                   ),
                   const SizedBox(width: 10),
@@ -603,8 +619,10 @@ class _EditorScreenState extends State<EditorScreen> {
                                 const SizedBox(width: 5),
                                 Text(
                                   isDirty
-                                      ? 'Unsaved · $byteSize B'
-                                      : (_isNewDoc ? 'Draft · $byteSize B' : 'Saved · $byteSize B'),
+                                      ? l10n.editorUnsaved(byteSize)
+                                      : (_isNewDoc
+                                          ? l10n.editorDraft(byteSize)
+                                          : l10n.editorSaved(byteSize)),
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w500,
@@ -620,7 +638,7 @@ class _EditorScreenState extends State<EditorScreen> {
                   ),
                   _HeaderBtn(
                     icon: _showSearch ? Icons.search_off_rounded : Icons.search_rounded,
-                    tooltip: 'Search',
+                    tooltip: l10n.commonSearch,
                     active: _showSearch,
                     onTap: () => setState(() {
                       _showSearch = !_showSearch;
@@ -629,7 +647,7 @@ class _EditorScreenState extends State<EditorScreen> {
                   ),
                   const SizedBox(width: 6),
                   PopupMenuButton<String>(
-                    tooltip: 'More options',
+                    tooltip: l10n.commonMoreOptions,
                     offset: const Offset(0, 36),
                     elevation: 6,
                     shadowColor: Colors.black.withValues(alpha: 0.14),
@@ -644,28 +662,28 @@ class _EditorScreenState extends State<EditorScreen> {
                       _menuItem(
                         value: 'minify',
                         icon: Icons.compress_rounded,
-                        label: 'Minify JSON',
+                        label: l10n.menuMinifyJson,
                         color: c.ink,
                         iconColor: c.accentInk,
                       ),
                       _menuItem(
                         value: 'copy',
                         icon: Icons.copy_outlined,
-                        label: 'Copy JSON',
+                        label: l10n.menuCopyJson,
                         color: c.ink,
                         iconColor: c.accentInk,
                       ),
                       _menuItem(
                         value: 'share',
                         icon: Icons.ios_share_rounded,
-                        label: 'Share',
+                        label: l10n.commonShare,
                         color: c.ink,
                         iconColor: c.accentInk,
                       ),
                       _menuItem(
                         value: 'delete',
                         icon: Icons.delete_outline_rounded,
-                        label: 'Delete',
+                        label: l10n.commonDelete,
                         color: c.error,
                         iconColor: c.error,
                       ),
@@ -673,7 +691,7 @@ class _EditorScreenState extends State<EditorScreen> {
                     child: IgnorePointer(
                       child: _HeaderBtn(
                         icon: Icons.more_horiz_rounded,
-                        tooltip: 'More options',
+                        tooltip: l10n.commonMoreOptions,
                         onTap: () {},
                       ),
                     ),
@@ -708,7 +726,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                 onChanged: (v) => setState(() => _searchQuery = v),
                                 style: TextStyle(fontSize: 13, color: c.ink),
                                 decoration: InputDecoration(
-                                  hintText: 'Find in JSON...',
+                                  hintText: l10n.editorFindHint,
                                   hintStyle: TextStyle(fontSize: 13, color: c.inkMuted),
                                   border: InputBorder.none,
                                   isDense: true,
@@ -723,7 +741,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
-                                  '${_countSearchMatches()} hits',
+                                  l10n.editorSearchHits(_countSearchMatches()),
                                   style: AppTheme.mono(size: 10.5, color: c.accentInk),
                                 ),
                               ),
@@ -752,14 +770,14 @@ class _EditorScreenState extends State<EditorScreen> {
                         children: [
                           _ModeTab(
                             icon: Icons.code_rounded,
-                            label: 'Code',
+                            label: l10n.editorCodeTab,
                             active: !_isTreeMode,
                             onTap: () => setState(() => _isTreeMode = false),
                           ),
                           const SizedBox(width: 4),
                           _ModeTab(
                             icon: Icons.account_tree_outlined,
-                            label: 'Tree',
+                            label: l10n.editorTreeTab,
                             active: _isTreeMode,
                             onTap: () => setState(() => _isTreeMode = true),
                           ),
@@ -790,7 +808,9 @@ class _EditorScreenState extends State<EditorScreen> {
                               child: Row(
                                 children: [
                                   Text(
-                                    _isTreeMode ? 'STRUCTURE' : 'JSON SOURCE',
+                                    _isTreeMode
+                                        ? l10n.editorStructure
+                                        : l10n.editorJsonSource,
                                     style: AppTheme.mono(
                                       size: 10,
                                       weight: FontWeight.w600,
@@ -800,7 +820,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                   const Spacer(),
                                   if (_isTreeMode)
                                     Text(
-                                      'ROOT KEYS',
+                                      l10n.editorRootKeys,
                                       style: AppTheme.mono(size: 10, color: c.inkMuted),
                                     )
                                   else ...[
@@ -821,7 +841,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                                         child: Text(
-                                          '$_indentSize SPACES',
+                                          l10n.editorSpacesUpper(_indentSize),
                                           style: AppTheme.mono(
                                             size: 10,
                                             weight: FontWeight.w600,
@@ -865,8 +885,8 @@ class _EditorScreenState extends State<EditorScreen> {
                                   _StatusPill(validation: _validation),
                                   Text(
                                     _isTreeMode
-                                        ? 'Path: $_selectedPath'
-                                        : 'Ln $_cursorLine, Col $_cursorCol',
+                                        ? l10n.editorPath(_selectedPath)
+                                        : l10n.editorLineCol(_cursorLine, _cursorCol),
                                     style: AppTheme.mono(size: 10.5, color: c.inkMuted),
                                   ),
                                 ],
@@ -971,7 +991,7 @@ class _EditorScreenState extends State<EditorScreen> {
                             const SizedBox(width: 7),
                             Expanded(
                               child: Text(
-                                'Tap a chevron to expand or collapse a group.',
+                                l10n.editorTreeHint,
                                 style: TextStyle(fontSize: 11, color: c.accentInk),
                               ),
                             ),
@@ -1041,27 +1061,36 @@ class _EditorScreenState extends State<EditorScreen> {
                 children: [
                   _ToolBtn(
                     icon: Icons.undo_rounded,
-                    label: 'Undo',
+                    label: l10n.commonUndo,
                     enabled: _history.isNotEmpty,
                     onTap: _undo,
                   ),
                   const SizedBox(width: 6),
                   _ToolBtn(
                     icon: Icons.redo_rounded,
-                    label: 'Redo',
+                    label: l10n.commonRedo,
                     enabled: _redoStack.isNotEmpty,
                     onTap: _redo,
                   ),
                   const SizedBox(width: 6),
-                  _ToolBtn(icon: Icons.format_align_left_rounded, label: 'Format', onTap: _formatJson),
+                  _ToolBtn(
+                    icon: Icons.format_align_left_rounded,
+                    label: l10n.commonFormat,
+                    onTap: _formatJson,
+                  ),
                   const SizedBox(width: 6),
                   _ToolBtn(
                     icon: Icons.check_rounded,
-                    label: 'Validate',
+                    label: l10n.commonValidate,
                     onTap: _validateNow,
                   ),
                   const SizedBox(width: 6),
-                  _ToolBtn(icon: Icons.save_outlined, label: 'Save', accent: true, onTap: _saveFlow),
+                  _ToolBtn(
+                    icon: Icons.save_outlined,
+                    label: l10n.commonSave,
+                    accent: true,
+                    onTap: _saveFlow,
+                  ),
                 ],
               ),
             ),
@@ -1076,6 +1105,7 @@ class _EditorScreenState extends State<EditorScreen> {
     const lineHeight = 1.6;
     final lineCount = '\n'.allMatches(_controller.text).length + 1;
     final showLineNumbers = widget.editorSettings.showLineNumbers;
+    final wordWrap = widget.editorSettings.wordWrap;
 
     final codeStyle = AppTheme.mono(
       size: fontSize,
@@ -1105,8 +1135,33 @@ class _EditorScreenState extends State<EditorScreen> {
       ),
     );
 
+    final editorArea = wordWrap
+        ? textField
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              int maxLineLen = 0;
+              for (final line in _controller.text.split('\n')) {
+                if (line.length > maxLineLen) {
+                  maxLineLen = line.length;
+                }
+              }
+              final estimatedWidth = (maxLineLen * fontSize * 0.72) + 48;
+              final contentWidth = estimatedWidth > constraints.maxWidth
+                  ? estimatedWidth
+                  : constraints.maxWidth;
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(
+                  width: contentWidth,
+                  height: constraints.maxHeight,
+                  child: textField,
+                ),
+              );
+            },
+          );
+
     if (!showLineNumbers) {
-      return textField;
+      return editorArea;
     }
 
     return Row(
@@ -1138,7 +1193,7 @@ class _EditorScreenState extends State<EditorScreen> {
             }),
           ),
         ),
-        Expanded(child: textField),
+        Expanded(child: editorArea),
       ],
     );
   }
@@ -1154,7 +1209,7 @@ class _EditorScreenState extends State<EditorScreen> {
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Text(
-            'Fix syntax errors in Code view to inspect the JSON tree.',
+            AppLocalizations.of(context).editorTreeSyntaxError,
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: c.error),
           ),

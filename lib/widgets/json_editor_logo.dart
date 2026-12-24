@@ -1,36 +1,41 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Reusable geometric vector logo for the JSON Editor brand.
-/// Minimal, symmetrical `{ }` curly braces framing three structured JSON nodes
-/// inside a matte dark rounded-square container with electric-blue accents.
+/// Minimal layered document silhouette with structured, indented data bars
+/// inside a soft blue rounded-square badge that adapts to light and dark themes.
 class JsonEditorLogo extends StatelessWidget {
   final double size;
   final double shimmerProgress;
 
   const JsonEditorLogo({
     super.key,
-    this.size = 44,
+    this.size = 40,
     this.shimmerProgress = 0.0,
   });
 
   @override
   Widget build(BuildContext context) {
-    final radius = size * 0.27;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final radius = size * 0.28;
+
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: const Color(0xFF101014),
+        color: isDark ? const Color(0xFF1E2C3D) : const Color(0xFFEAF3FC),
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(
-          color: const Color(0xFF25252B),
+          color: isDark ? const Color(0xFF2D4561) : const Color(0xFFCFE1F3),
           width: 1.0,
         ),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius - 0.5),
         child: CustomPaint(
-          painter: _JsonEditorLogoPainter(shimmerProgress: shimmerProgress),
+          painter: _JsonEditorLogoPainter(
+            isDark: isDark,
+            shimmerProgress: shimmerProgress,
+          ),
         ),
       ),
     );
@@ -38,146 +43,143 @@ class JsonEditorLogo extends StatelessWidget {
 }
 
 class _JsonEditorLogoPainter extends CustomPainter {
+  final bool isDark;
   final double shimmerProgress;
 
-  const _JsonEditorLogoPainter({this.shimmerProgress = 0.0});
+  const _JsonEditorLogoPainter({
+    required this.isDark,
+    this.shimmerProgress = 0.0,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
 
-    final bracePaint = Paint()
-      ..color = const Color(0xFFE5E7EB)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.068
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..isAntiAlias = true;
+    final primaryBlue =
+        isDark ? const Color(0xFF79ACE2) : const Color(0xFF225E9E);
+    final midBlue =
+        isDark ? const Color(0xFF5A91CC) : const Color(0xFF3978B8);
+    final docSurface =
+        isDark ? const Color(0xFF152030) : const Color(0xFFFFFFFF);
+    final backLayerColor = isDark
+        ? const Color(0xFF79ACE2).withValues(alpha: 0.20)
+        : const Color(0xFF225E9E).withValues(alpha: 0.16);
+    final foldColor = isDark
+        ? const Color(0xFF79ACE2).withValues(alpha: 0.38)
+        : const Color(0xFFBBD4EE);
 
-    final braceTop = h * 0.25;
-    final braceMid = h * 0.50;
-    final braceBottom = h * 0.75;
-    final elbow = w * 0.072;
-    final tipOffset = w * 0.125;
-    final curveDelta = h * 0.055;
-
-    // Left curly brace {
-    final leftAnchor = w * 0.305;
-    final leftBrace = Path()
-      ..moveTo(leftAnchor, braceTop)
-      ..quadraticBezierTo(
-        leftAnchor - elbow,
-        braceTop,
-        leftAnchor - elbow * 0.85,
-        braceTop + curveDelta,
-      )
-      ..lineTo(leftAnchor - elbow * 0.85, braceMid - curveDelta)
-      ..quadraticBezierTo(
-        leftAnchor - elbow * 0.85,
-        braceMid,
-        leftAnchor - tipOffset,
-        braceMid,
-      )
-      ..quadraticBezierTo(
-        leftAnchor - elbow * 0.85,
-        braceMid,
-        leftAnchor - elbow * 0.85,
-        braceMid + curveDelta,
-      )
-      ..lineTo(leftAnchor - elbow * 0.85, braceBottom - curveDelta)
-      ..quadraticBezierTo(
-        leftAnchor - elbow,
-        braceBottom,
-        leftAnchor,
-        braceBottom,
-      );
-    canvas.drawPath(leftBrace, bracePaint);
-
-    // Right curly brace }
-    final rightAnchor = w * 0.695;
-    final rightBrace = Path()
-      ..moveTo(rightAnchor, braceTop)
-      ..quadraticBezierTo(
-        rightAnchor + elbow,
-        braceTop,
-        rightAnchor + elbow * 0.85,
-        braceTop + curveDelta,
-      )
-      ..lineTo(rightAnchor + elbow * 0.85, braceMid - curveDelta)
-      ..quadraticBezierTo(
-        rightAnchor + elbow * 0.85,
-        braceMid,
-        rightAnchor + tipOffset,
-        braceMid,
-      )
-      ..quadraticBezierTo(
-        rightAnchor + elbow * 0.85,
-        braceMid,
-        rightAnchor + elbow * 0.85,
-        braceMid + curveDelta,
-      )
-      ..lineTo(rightAnchor + elbow * 0.85, braceBottom - curveDelta)
-      ..quadraticBezierTo(
-        rightAnchor + elbow,
-        braceBottom,
-        rightAnchor,
-        braceBottom,
-      );
-    canvas.drawPath(rightBrace, bracePaint);
-
-    // Three symmetrical structured JSON nodes centered inside the braces
-    final primaryNodePaint = Paint()
-      ..color = const Color(0xFF3987FF)
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-
-    final secondaryNodePaint = Paint()
-      ..color = const Color(0xFF3987FF).withValues(alpha: 0.78)
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-
-    final centerX = w * 0.50;
-    final nodeHeight = h * 0.068;
-    final nodeRadius = Radius.circular(nodeHeight * 0.5);
-
-    // Top node
+    // Subtle offset back layer representing organized data layers
+    final backRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(w * 0.28, h * 0.22, w * 0.49, h * 0.58),
+      Radius.circular(w * 0.09),
+    );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(centerX, h * 0.37),
-          width: w * 0.145,
-          height: nodeHeight,
-        ),
-        nodeRadius,
-      ),
-      secondaryNodePaint,
+      backRect,
+      Paint()
+        ..color = backLayerColor
+        ..isAntiAlias = true,
     );
 
-    // Center node (primary accent)
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(centerX, h * 0.50),
-          width: w * 0.215,
-          height: nodeHeight,
-        ),
-        nodeRadius,
-      ),
-      primaryNodePaint,
+    // Main folded document silhouette
+    final left = w * 0.22;
+    final top = h * 0.18;
+    final right = w * 0.72;
+    final bottom = h * 0.79;
+    final fold = w * 0.16;
+    final r = w * 0.075;
+
+    final docPath = Path()
+      ..moveTo(left + r, top)
+      ..lineTo(right - fold, top)
+      ..lineTo(right, top + fold)
+      ..lineTo(right, bottom - r)
+      ..quadraticBezierTo(right, bottom, right - r, bottom)
+      ..lineTo(left + r, bottom)
+      ..quadraticBezierTo(left, bottom, left, bottom - r)
+      ..lineTo(left, top + r)
+      ..quadraticBezierTo(left, top, left + r, top)
+      ..close();
+
+    canvas.drawPath(
+      docPath,
+      Paint()
+        ..color = docSurface
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = true,
     );
 
-    // Bottom node
+    canvas.drawPath(
+      docPath,
+      Paint()
+        ..color = primaryBlue
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = (w * 0.042).clamp(1.2, 3.0)
+        ..strokeJoin = StrokeJoin.round
+        ..isAntiAlias = true,
+    );
+
+    // Folded corner triangle
+    final foldPath = Path()
+      ..moveTo(right - fold, top)
+      ..lineTo(right - fold, top + fold - w * 0.025)
+      ..quadraticBezierTo(
+        right - fold,
+        top + fold,
+        right - fold + w * 0.025,
+        top + fold,
+      )
+      ..lineTo(right, top + fold)
+      ..close();
+
+    canvas.drawPath(
+      foldPath,
+      Paint()
+        ..color = foldColor
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = true,
+    );
+
+    // Hierarchical structured data rows (nested JSON bars + node dot)
+    final barHeight = h * 0.064;
+    final barRadius = Radius.circular(barHeight * 0.5);
+    final primaryBarPaint = Paint()
+      ..color = primaryBlue
+      ..isAntiAlias = true;
+    final secondaryBarPaint = Paint()
+      ..color = midBlue.withValues(alpha: 0.72)
+      ..isAntiAlias = true;
+
+    // Row 1: Root key bar
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(centerX, h * 0.63),
-          width: w * 0.145,
-          height: nodeHeight,
-        ),
-        nodeRadius,
+        Rect.fromLTWH(w * 0.30, h * 0.36, w * 0.23, barHeight),
+        barRadius,
       ),
-      secondaryNodePaint,
+      primaryBarPaint,
+    );
+
+    // Row 2: Nested child node dot + indented bar
+    canvas.drawCircle(
+      Offset(w * 0.335, h * 0.50 + barHeight * 0.5),
+      barHeight * 0.48,
+      primaryBarPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.39, h * 0.50, w * 0.25, barHeight),
+        barRadius,
+      ),
+      secondaryBarPaint,
+    );
+
+    // Row 3: Deeply indented value bar
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.39, h * 0.635, w * 0.17, barHeight),
+        barRadius,
+      ),
+      secondaryBarPaint,
     );
 
     // Optional subtle diagonal shimmer sweep for splash screen animation
@@ -190,8 +192,8 @@ class _JsonEditorLogoPainter extends CustomPainter {
           end: Alignment.bottomRight,
           colors: [
             Colors.white.withValues(alpha: 0.0),
-            Colors.white.withValues(alpha: 0.12),
-            const Color(0xFF3987FF).withValues(alpha: 0.10),
+            Colors.white.withValues(alpha: isDark ? 0.12 : 0.32),
+            primaryBlue.withValues(alpha: 0.12),
             Colors.white.withValues(alpha: 0.0),
           ],
           stops: const [0.0, 0.45, 0.55, 1.0],
@@ -203,6 +205,7 @@ class _JsonEditorLogoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _JsonEditorLogoPainter oldDelegate) {
-    return oldDelegate.shimmerProgress != shimmerProgress;
+    return oldDelegate.isDark != isDark ||
+        oldDelegate.shimmerProgress != shimmerProgress;
   }
 }

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../l10n/generated/app_localizations.dart';
 import '../theme/app_theme.dart';
 
 Future<void> showDocumentActionsSheet(
@@ -10,6 +11,7 @@ Future<void> showDocumentActionsSheet(
   required VoidCallback onShare,
 }) {
   final c = context.colors;
+  final l10n = AppLocalizations.of(context);
   return showModalBottomSheet(
     context: context,
     backgroundColor: c.surface,
@@ -37,10 +39,10 @@ Future<void> showDocumentActionsSheet(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('DOCUMENT TOOLS', style: AppTheme.mono(size: 10, color: c.accentInk)),
+                    Text(l10n.sheetDocumentTools, style: AppTheme.mono(size: 10, color: c.accentInk)),
                     const SizedBox(height: 4),
                     Text(
-                      'Document actions',
+                      l10n.sheetDocumentActions,
                       style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700, color: c.ink),
                     ),
                   ],
@@ -52,8 +54,8 @@ Future<void> showDocumentActionsSheet(
           const SizedBox(height: 12),
           _SheetCommand(
             icon: Icons.format_align_left,
-            title: 'Format JSON',
-            subtitle: 'Apply consistent indentation',
+            title: l10n.menuFormatJson,
+            subtitle: l10n.sheetFormatSubtitle,
             onTap: () {
               Navigator.pop(ctx);
               onFormat();
@@ -62,8 +64,8 @@ Future<void> showDocumentActionsSheet(
           const SizedBox(height: 5),
           _SheetCommand(
             icon: Icons.compress,
-            title: 'Minify JSON',
-            subtitle: 'Remove spaces and line breaks',
+            title: l10n.menuMinifyJson,
+            subtitle: l10n.sheetMinifySubtitle,
             onTap: () {
               Navigator.pop(ctx);
               onMinify();
@@ -72,8 +74,8 @@ Future<void> showDocumentActionsSheet(
           const SizedBox(height: 5),
           _SheetCommand(
             icon: Icons.check,
-            title: 'Validate JSON',
-            subtitle: 'Check for syntax errors',
+            title: l10n.menuValidateJson,
+            subtitle: l10n.sheetValidateSubtitle,
             onTap: () {
               Navigator.pop(ctx);
               onValidate();
@@ -82,8 +84,8 @@ Future<void> showDocumentActionsSheet(
           const SizedBox(height: 5),
           _SheetCommand(
             icon: Icons.copy_outlined,
-            title: 'Copy JSON',
-            subtitle: 'Copy text to the clipboard',
+            title: l10n.menuCopyJson,
+            subtitle: l10n.sheetCopySubtitle,
             onTap: () {
               Navigator.pop(ctx);
               onCopy();
@@ -92,8 +94,8 @@ Future<void> showDocumentActionsSheet(
           const SizedBox(height: 5),
           _SheetCommand(
             icon: Icons.ios_share,
-            title: 'Share file',
-            subtitle: 'Send a .json copy',
+            title: l10n.menuShareFile,
+            subtitle: l10n.sheetShareSubtitle,
             onTap: () {
               Navigator.pop(ctx);
               onShare();
@@ -167,9 +169,10 @@ class _SaveJsonDialogState extends State<_SaveJsonDialog> {
   }
 
   String? _validateAndNormalize() {
+    final l10n = AppLocalizations.of(context);
     var raw = _controller.text.trim();
     if (raw.isEmpty) {
-      setState(() => _errorText = 'File name cannot be empty.');
+      setState(() => _errorText = l10n.sheetFileNameEmpty);
       return null;
     }
     if (!raw.toLowerCase().endsWith('.json')) {
@@ -177,11 +180,11 @@ class _SaveJsonDialogState extends State<_SaveJsonDialog> {
     }
     final baseName = raw.substring(0, raw.length - 5).trim();
     if (baseName.isEmpty) {
-      setState(() => _errorText = 'File name cannot be empty.');
+      setState(() => _errorText = l10n.sheetFileNameEmpty);
       return null;
     }
     if (_invalidChars.hasMatch(baseName)) {
-      setState(() => _errorText = 'Avoid characters: \\ / : * ? " < > |');
+      setState(() => _errorText = l10n.sheetInvalidChars);
       return null;
     }
     return raw;
@@ -202,6 +205,7 @@ class _SaveJsonDialogState extends State<_SaveJsonDialog> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = AppLocalizations.of(context);
     return Dialog(
       backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
@@ -221,12 +225,16 @@ class _SaveJsonDialogState extends State<_SaveJsonDialog> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        widget.showDestinations ? 'SAVE JSON' : 'RENAME FILE',
+                        widget.showDestinations
+                            ? l10n.sheetSaveJsonUpper
+                            : l10n.sheetRenameFileUpper,
                         style: AppTheme.mono(size: 10, color: c.accentInk),
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        widget.showDestinations ? 'Save JSON' : 'Rename JSON',
+                        widget.showDestinations
+                            ? l10n.sheetSaveJson
+                            : l10n.sheetRenameJson,
                         style: TextStyle(
                           fontSize: 23,
                           fontWeight: FontWeight.w700,
@@ -241,7 +249,7 @@ class _SaveJsonDialogState extends State<_SaveJsonDialog> {
             ),
             const SizedBox(height: 14),
             Text(
-              'File name',
+              l10n.sheetFileName,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -284,7 +292,7 @@ class _SaveJsonDialogState extends State<_SaveJsonDialog> {
             if (widget.showDestinations) ...[
               const SizedBox(height: 16),
               Text(
-                'Storage destination',
+                l10n.sheetStorageDestination,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -294,16 +302,16 @@ class _SaveJsonDialogState extends State<_SaveJsonDialog> {
               const SizedBox(height: 8),
               _SaveDestinationTile(
                 icon: Icons.smartphone_rounded,
-                title: 'In App',
-                subtitle: 'Save privately inside JSON Editor.',
+                title: l10n.sheetInApp,
+                subtitle: l10n.sheetInAppSubtitle,
                 selected: _destination == SaveDestination.inApp,
                 onTap: () => setState(() => _destination = SaveDestination.inApp),
               ),
               const SizedBox(height: 8),
               _SaveDestinationTile(
                 icon: Icons.folder_open_rounded,
-                title: 'On My Device',
-                subtitle: 'Choose a folder on your phone.',
+                title: l10n.sheetOnDevice,
+                subtitle: l10n.sheetOnDeviceSubtitle,
                 selected: _destination == SaveDestination.device,
                 showChevron: true,
                 onTap: () => _submit(SaveDestination.device),
@@ -325,9 +333,9 @@ class _SaveJsonDialogState extends State<_SaveJsonDialog> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                      child: const Text(
-                        'Cancel',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                      child: Text(
+                        l10n.commonCancel,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),
@@ -347,7 +355,9 @@ class _SaveJsonDialogState extends State<_SaveJsonDialog> {
                         ),
                       ),
                       child: Text(
-                        widget.showDestinations ? 'Save' : 'Rename',
+                        widget.showDestinations
+                            ? l10n.commonSave
+                            : l10n.commonRename,
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -453,6 +463,7 @@ Future<void> showShareJsonSheet(
   required ValueChanged<String> onShareDest,
 }) {
   final c = context.colors;
+  final l10n = AppLocalizations.of(context);
   return showModalBottomSheet(
     context: context,
     backgroundColor: c.surface,
@@ -477,10 +488,10 @@ Future<void> showShareJsonSheet(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('SHARE A COPY', style: AppTheme.mono(size: 10, color: c.accentInk)),
+                    Text(l10n.sheetShareCopyUpper, style: AppTheme.mono(size: 10, color: c.accentInk)),
                     const SizedBox(height: 4),
                     Text(
-                      'Share JSON',
+                      l10n.sheetShareJson,
                       style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700, color: c.ink),
                     ),
                   ],
@@ -508,7 +519,7 @@ Future<void> showShareJsonSheet(
                   children: [
                     Text(fileName, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.ink)),
                     const SizedBox(height: 4),
-                    Text('JSON document · $byteSize B', style: TextStyle(fontSize: 11, color: c.inkMuted)),
+                    Text(l10n.sheetJsonDocBytes(byteSize), style: TextStyle(fontSize: 11, color: c.inkMuted)),
                   ],
                 ),
               ],
@@ -563,7 +574,7 @@ Future<void> showShareJsonSheet(
                 children: [
                   Icon(Icons.copy_outlined, size: 17, color: c.accentInk),
                   const SizedBox(width: 9),
-                  Text('Copy JSON', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.ink)),
+                  Text(l10n.menuCopyJson, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.ink)),
                 ],
               ),
             ),

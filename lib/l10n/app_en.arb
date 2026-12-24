@@ -1,0 +1,432 @@
+{
+  "@@locale": "en",
+  "appTitle": "JSON Editor",
+  "appSubtitle": "Your JSON workspace",
+  "splashSubtitle": "Your JSON Workspace",
+
+  "commonBack": "Back",
+  "commonCancel": "Cancel",
+  "commonClose": "Close",
+  "commonSave": "Save",
+  "commonSaved": "Saved",
+  "commonDelete": "Delete",
+  "commonRename": "Rename",
+  "commonOpen": "Open",
+  "commonOk": "OK",
+  "commonNext": "Next",
+  "commonSkip": "Skip",
+  "commonSubmit": "Submit",
+  "commonSearch": "Search",
+  "commonShare": "Share",
+  "commonCopy": "Copy",
+  "commonUndo": "Undo",
+  "commonRedo": "Redo",
+  "commonFormat": "Format",
+  "commonMinify": "Minify",
+  "commonValidate": "Validate",
+  "commonMoreOptions": "More options",
+
+  "onboardingTitle1": "JSON Editing, Simplified.",
+  "onboardingDesc1": "A clean and powerful workspace to create, edit, and manage your JSON files.",
+  "onboardingTitle2": "Everything You Need to Edit.",
+  "onboardingDesc2": "Format, validate, beautify, and minify JSON with powerful built-in tools.",
+  "onboardingTitle3": "Your Files, Your Workspace.",
+  "onboardingDesc3": "Import, organize, save, and access your JSON files whenever you need them.",
+  "onboardingTitle4": "Start Building Something Great.",
+  "onboardingDesc4": "Everything you need for a smoother JSON editing experience, right at your fingertips.",
+  "onboardingGetStarted": "Get Started",
+  "onboardingChipBeautify": "Beautify",
+
+  "homeCloseSearch": "Close search",
+  "homeSearchFiles": "Search files",
+  "homeSearchHint": "Search JSON files...",
+  "homeWelcomeEyebrow": "WELCOME TO\nYOUR WORKSPACE",
+  "homeWelcomeTitle1": "Make JSON",
+  "homeWelcomeTitle2": "feel simple.",
+  "homeWelcomeSubtitle": "Create, edit and explore your data effortlessly.",
+  "homeGetStarted": "Get Started",
+  "homeCreateNewFile": "Create New File",
+  "homeStartFromScratch": "Start from scratch",
+  "homeImportFile": "Import File",
+  "homeBrowseDeviceStorage": "Browse device storage",
+  "homeQuickAccess": "Quick Access",
+  "homeRecentFiles": "Recent Files",
+  "homeRecentFilesSubtitle": "{count, plural, =0{0 files · Continue where you left off} =1{1 file · Continue where you left off} other{{count} files · Continue where you left off}}",
+  "@homeRecentFilesSubtitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "homeOpenWithUrl": "Open File with URL",
+  "homeOpenWithUrlSubtitle": "Load JSON directly from a web link",
+  "homeExploreJson": "Explore JSON",
+  "homeEditor": "Editor",
+  "homeTreeView": "Tree View",
+  "homeNoMatchingFiles": "No matching files",
+  "homeTryDifferentFilename": "Try a different filename.",
+
+  "navHome": "Home",
+  "navNew": "New",
+  "navFiles": "Files",
+  "navSettings": "Settings",
+
+  "dialogSaveNewFile": "Save New File",
+  "dialogEnterFileName": "Enter a name for your new JSON file.",
+  "errorEmptyFileName": "Please enter a file name.",
+  "errorNameBeforeJson": "Please enter a name before .json.",
+  "errorFileExists": "A file with this name already exists.",
+  "errorCouldNotReadFile": "Could not read the selected file.",
+  "errorInvalidJsonFile": "Invalid JSON file: {message}",
+  "@errorInvalidJsonFile": {
+    "placeholders": {
+      "message": { "type": "String" }
+    }
+  },
+  "errorInvalidUtf8": "The selected file is not valid UTF-8 text.",
+  "errorImportFailed": "Failed to import file: {error}",
+  "@errorImportFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "dialogPasteJsonUrl": "Paste a direct link to a JSON file.",
+  "errorInvalidUrl": "Enter a valid http:// or https:// URL.",
+  "errorHttpStatus": "Server returned HTTP {code}.",
+  "@errorHttpStatus": {
+    "placeholders": {
+      "code": { "type": "int" }
+    }
+  },
+  "errorUrlNotJson": "The URL did not return valid JSON.",
+  "errorNetwork": "Network error. Check your connection.",
+  "errorCouldNotLoadUrl": "Could not load JSON from this URL.",
+
+  "filesTitle": "My Files",
+  "filesSortTooltip": "Sort files",
+  "sortRecentlyModified": "Recently Modified",
+  "sortRecentlyOpened": "Recently Opened",
+  "sortNameAsc": "Name: A–Z",
+  "sortNameDesc": "Name: Z–A",
+  "sortOldestFirst": "Oldest First",
+  "sortNewestFirst": "Newest First",
+  "filesEmptyTitle": "No JSON files yet",
+  "filesEmptySubtitle": "Create a new file from the Home screen.",
+  "filesNoMatchingSubtitle": "Try a different search term.",
+  "filesSectionRecent": "RECENT FILES",
+  "filesSectionAll": "ALL FILES",
+  "filesRenameTitle": "Rename File",
+  "filesRenameEmptyError": "Filename cannot be empty.",
+  "filesRenameInvalidCharsError": "Invalid characters in filename.",
+  "filesDeleteTitle": "Delete File",
+  "filesDeleteConfirm": "Are you sure you want to delete \"{name}\"?",
+  "@filesDeleteConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+
+  "editorCodeTab": "Code",
+  "editorTreeTab": "Tree",
+  "editorFindHint": "Find in JSON...",
+  "editorSearchHits": "{count} hits",
+  "@editorSearchHits": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "editorUnsaved": "Unsaved · {bytes} B",
+  "@editorUnsaved": {
+    "placeholders": {
+      "bytes": { "type": "int" }
+    }
+  },
+  "editorDraft": "Draft · {bytes} B",
+  "@editorDraft": {
+    "placeholders": {
+      "bytes": { "type": "int" }
+    }
+  },
+  "editorSaved": "Saved · {bytes} B",
+  "@editorSaved": {
+    "placeholders": {
+      "bytes": { "type": "int" }
+    }
+  },
+  "editorStructure": "STRUCTURE",
+  "editorJsonSource": "JSON SOURCE",
+  "editorRootKeys": "ROOT KEYS",
+  "editorSpacesUpper": "{count} SPACES",
+  "@editorSpacesUpper": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "editorLineCol": "Ln {line}, Col {col}",
+  "@editorLineCol": {
+    "placeholders": {
+      "line": { "type": "int" },
+      "col": { "type": "int" }
+    }
+  },
+  "editorPath": "Path: {path}",
+  "@editorPath": {
+    "placeholders": {
+      "path": { "type": "String" }
+    }
+  },
+  "editorTreeHint": "Tap a chevron to expand or collapse a group.",
+  "editorTreeSyntaxError": "Fix syntax errors in Code view to inspect the JSON tree.",
+  "editorNothingToUndo": "Nothing to undo",
+  "editorNothingToRedo": "Nothing to redo",
+  "editorFormattedWith": "Formatted with {count} spaces",
+  "@editorFormattedWith": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "editorFixBeforeFormat": "Fix syntax errors before formatting",
+  "editorMinified": "Minified JSON",
+  "editorFixBeforeMinify": "Fix syntax errors before minifying",
+  "editorCopiedJson": "Copied JSON to clipboard",
+  "editorRenamedTo": "Renamed to {name}",
+  "@editorRenamedTo": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "editorSavedToDevice": "Saved {name} to device",
+  "@editorSavedToDevice": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "editorFailedSaveDevice": "Failed to save to device: {error}",
+  "@editorFailedSaveDevice": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "editorSavedInApp": "Saved {name} in app",
+  "@editorSavedInApp": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "editorFailedSave": "Failed to save file: {error}",
+  "@editorFailedSave": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "editorValidJson": "Valid JSON",
+  "editorEmpty": "Editor is empty",
+  "editorSyntaxError": "Syntax error found",
+  "editorIndentSet": "Indentation set to {count} spaces",
+  "@editorIndentSet": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "editorSharedVia": "Shared {name} via {dest}",
+  "@editorSharedVia": {
+    "placeholders": {
+      "name": { "type": "String" },
+      "dest": { "type": "String" }
+    }
+  },
+  "editorDeleteConfirmTitle": "Delete \"{name}\"?",
+  "@editorDeleteConfirmTitle": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "editorDeleteConfirmBody": "This will permanently remove this file from JSON Editor.",
+  "menuMinifyJson": "Minify JSON",
+  "menuCopyJson": "Copy JSON",
+  "menuFormatJson": "Format JSON",
+  "menuValidateJson": "Validate JSON",
+  "menuShareFile": "Share file",
+
+  "sheetDocumentTools": "DOCUMENT TOOLS",
+  "sheetDocumentActions": "Document actions",
+  "sheetFormatSubtitle": "Apply consistent indentation",
+  "sheetMinifySubtitle": "Remove spaces and line breaks",
+  "sheetValidateSubtitle": "Check for syntax errors",
+  "sheetCopySubtitle": "Copy text to the clipboard",
+  "sheetShareSubtitle": "Send a .json copy",
+  "sheetSaveJsonUpper": "SAVE JSON",
+  "sheetRenameFileUpper": "RENAME FILE",
+  "sheetSaveJson": "Save JSON",
+  "sheetRenameJson": "Rename JSON",
+  "sheetFileName": "File name",
+  "sheetFileNameEmpty": "File name cannot be empty.",
+  "sheetInvalidChars": "Avoid characters: \\ / : * ? \" < > |",
+  "sheetStorageDestination": "Storage destination",
+  "sheetInApp": "In App",
+  "sheetInAppSubtitle": "Save privately inside JSON Editor.",
+  "sheetOnDevice": "On My Device",
+  "sheetOnDeviceSubtitle": "Choose a folder on your phone.",
+  "sheetShareCopyUpper": "SHARE A COPY",
+  "sheetShareJson": "Share JSON",
+  "sheetJsonDocBytes": "JSON document · {bytes} B",
+  "@sheetJsonDocBytes": {
+    "placeholders": {
+      "bytes": { "type": "int" }
+    }
+  },
+
+  "treeNoActiveFile": "No active file",
+  "treeNoJsonOpen": "No JSON file is open.",
+  "treeFileEmpty": "This file is empty.",
+  "treeExpandAll": "Expand All",
+  "treeCollapseAll": "Collapse All",
+  "treeOpenInEditor": "Open in Editor",
+  "treeSearchHint": "Search keys or values…",
+  "treeCopyNode": "Copy node",
+  "treeCopiedLabel": "Copied {label}",
+  "@treeCopiedLabel": {
+    "placeholders": {
+      "label": { "type": "String" }
+    }
+  },
+  "treeCannotBuild": "Cannot build Tree View",
+  "treeNoActiveJsonFile": "No Active JSON File",
+  "treeUnableToParse": "Unable to parse JSON.",
+  "treeFixInEditor": "Fix in Editor",
+  "treeCreateOpenFile": "Create / Open File",
+
+  "validateTitle": "Validate JSON",
+  "validateRevalidate": "Revalidate",
+  "validateValid": "Valid JSON",
+  "validateInvalid": "Invalid JSON",
+  "validateNoFile": "No Active File",
+  "validateEmptyDraft": "Empty Draft",
+  "validatePassed": "{name} passed syntax validation with zero errors.",
+  "@validatePassed": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "validateErrorFound": "A syntax error was found.",
+  "validateCreatePrompt": "Create or open a JSON file to validate it.",
+  "validateAddContentPrompt": "Add JSON content in the editor to validate.",
+  "validateRootType": "Root Type",
+  "validateKeysItems": "Keys / Items",
+  "validateMaxDepth": "Max Depth",
+  "validateFileSize": "File Size",
+  "validateBytes": "{bytes} bytes",
+  "@validateBytes": {
+    "placeholders": {
+      "bytes": { "type": "int" }
+    }
+  },
+  "validateLine": "Line {line}",
+  "@validateLine": {
+    "placeholders": {
+      "line": { "type": "int" }
+    }
+  },
+  "validateCol": "Col {col}",
+  "@validateCol": {
+    "placeholders": {
+      "col": { "type": "int" }
+    }
+  },
+  "validateOpenEditor": "Open Editor",
+  "validateToastValid": "JSON is valid.",
+  "validateToastInvalid": "Invalid JSON detected.",
+  "validateToastEmpty": "No JSON content to validate.",
+
+  "settingsTitle": "Settings",
+  "settingsAppearance": "Appearance",
+  "settingsLanguage": "Language",
+  "settingsSubscription": "Subscription / PRO",
+  "settingsSubscriptionSubtitle": "Unlock all features",
+  "settingsContactUs": "Contact Us",
+  "settingsShareApp": "Share App",
+  "settingsRateUs": "Rate Us",
+  "settingsLegal": "Privacy Policy & Terms and Conditions",
+  "settingsAboutApp": "About App",
+  "settingsContactDesc": "Have questions or suggestions? We'd love to hear from you.",
+  "settingsCopyEmail": "Copy Email",
+  "settingsEmailCopied": "Email copied to clipboard",
+  "settingsLinkCopied": "Link copied successfully",
+  "settingsLinkCopyFailed": "Could not copy link",
+  "settingsPageLink": "Page Link",
+  "settingsCopyLink": "Copy Link",
+  "settingsRateTitle": "Rate {appName}",
+  "@settingsRateTitle": {
+    "placeholders": {
+      "appName": { "type": "String" }
+    }
+  },
+  "settingsRateDesc": "Enjoying the app? Tap a star to rate your experience.",
+  "settingsRateThanks": "Thanks for rating us {stars}/5!",
+  "@settingsRateThanks": {
+    "placeholders": {
+      "stars": { "type": "int" }
+    }
+  },
+  "settingsAboutBody": "A clean, fast mobile JSON Editor with live syntax highlighting, validation, and customizable themes.\n\nVersion {version}",
+  "@settingsAboutBody": {
+    "placeholders": {
+      "version": { "type": "String" }
+    }
+  },
+
+  "appearanceSubtitle": "Choose how JSON Editor looks on this device.",
+  "appearanceThemeSection": "APP THEME",
+  "appearanceSystem": "System",
+  "appearanceSystemSubtitle": "Match your device appearance",
+  "appearanceDark": "Dark",
+  "appearanceDarkSubtitle": "Low-glare editor and menus",
+  "appearanceLight": "Light",
+  "appearanceLightSubtitle": "Bright canvas and high contrast",
+  "appearanceEditorSection": "EDITOR PREFERENCES",
+  "appearanceFontSize": "Font size",
+  "appearanceIndentation": "Indentation",
+  "appearanceSpaces": "{count} spaces",
+  "@appearanceSpaces": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "appearanceLineNumbers": "Line numbers",
+  "appearanceWordWrap": "Word wrap",
+
+  "languageTitle": "Language",
+  "languageHeading": "Choose your language",
+  "languageSubtitle": "Select your preferred language for JSON Editor.",
+  "languageSearchHint": "Search languages...",
+  "languageSavedNote": "Your language preference is saved on this device.",
+  "languageNoResults": "No languages found",
+
+  "legalTitle": "Privacy Policy & Terms",
+  "legalPrivacyTitle": "Privacy Policy",
+  "legalPrivacyBody": "All JSON files and preferences are stored locally on your device. {appName} does not upload or share your files with third parties.",
+  "@legalPrivacyBody": {
+    "placeholders": {
+      "appName": { "type": "String" }
+    }
+  },
+  "legalTermsTitle": "Terms and Conditions",
+  "legalTermsBody": "{appName} is provided \"as is\" without warranties of any kind. Always keep backups of critical data files.",
+  "@legalTermsBody": {
+    "placeholders": {
+      "appName": { "type": "String" }
+    }
+  },
+
+  "subTitle": "Subscription / PRO",
+  "subHeroTitle": "Unlock the full potential\nof JSON Editor",
+  "subHeroSubtitle": "Get more control, productivity and powerful tools with PRO.",
+  "subIncludedUpper": "INCLUDED IN WORKSPACE",
+  "subBenefit1Title": "JSON Code Editor",
+  "subBenefit1Subtitle": "Syntax highlighting, line numbers and live validation",
+  "subBenefit2Title": "Interactive Tree View",
+  "subBenefit2Subtitle": "Explore, search and copy nested JSON nodes effortlessly",
+  "subBenefit3Title": "Syntax Validator",
+  "subBenefit3Subtitle": "Pinpoint errors with line and column diagnostics",
+  "subBillingTitle": "Store billing not connected",
+  "subBillingSubtitle": "Subscription plans and purchases will appear here once in-app billing is configured for this release."
+}
