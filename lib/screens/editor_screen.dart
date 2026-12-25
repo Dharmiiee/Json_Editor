@@ -37,6 +37,8 @@ class _EditorScreenState extends State<EditorScreen> {
   final FocusNode _editorFocusNode = FocusNode();
   final ScrollController _editorScrollController = ScrollController();
   final ScrollController _gutterScrollController = ScrollController();
+  final ScrollController _horizontalScrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
 
   late String _docName;
   late String _savedContent;
@@ -57,10 +59,16 @@ class _EditorScreenState extends State<EditorScreen> {
   String _selectedPath = '\$';
   bool _showSearch = false;
   String _searchQuery = '';
+  List<TextRange> _searchMatches = const [];
+  int _activeSearchIndex = -1;
 
   int _cursorLine = 1;
   int _cursorCol = 1;
   late JsonValidationResult _validation;
+  String? _dismissedErrorKey;
+
+  String _errorKeyFor(JsonValidationResult v) =>
+      '${v.errorTitle ?? ''}|${v.errorHint ?? ''}|${v.errorLine ?? ''}|${v.errorCol ?? ''}';
 
   @override
   void initState() {
@@ -101,6 +109,8 @@ class _EditorScreenState extends State<EditorScreen> {
     _editorFocusNode.dispose();
     _editorScrollController.dispose();
     _gutterScrollController.dispose();
+    _horizontalScrollController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -204,16 +214,37 @@ class _EditorScreenState extends State<EditorScreen> {
     _controller.matchingBracketOffsets = nextBrackets;
     _controller.errorLine = nextValidation.errorLine;
 
+    if (_searchQuery.isNotEmpty) {
+      final matches = JsonSyntaxController.findSearchMatches(text, _searchQuery);
+      final nextActive = matches.isEmpty
+          ? -1
+          : (_activeSearchIndex < 0
+              ? 0
+              : _activeSearchIndex.clamp(0, matches.length - 1));
+      _searchMatches = matches;
+      _activeSearchIndex = nextActive;
+      _controller.searchQuery = _searchQuery;
+      _controller.searchMatches = matches;
+      _controller.activeSearchMatchIndex = nextActive;
+    }
+
     if (nextLine != _cursorLine ||
         nextCol != _cursorCol ||
         nextValidation.status != _validation.status ||
         nextValidation.errorTitle != _validation.errorTitle ||
         nextValidation.errorLine != _validation.errorLine ||
         nextValidation.errorCol != _validation.errorCol) {
+      final validationChanged = nextValidation.status != _validation.status ||
+          nextValidation.errorTitle != _validation.errorTitle ||
+          nextValidation.errorLine != _validation.errorLine ||
+          nextValidation.errorCol != _validation.errorCol;
       setState(() {
         _cursorLine = nextLine;
         _cursorCol = nextCol;
         _validation = nextValidation;
+        if (validationChanged) {
+          _dismissedErrorKey = null;
+        }
       });
     } else {
       // Keep UI in sync for dirty status / byte count
@@ -544,11 +575,90 @@ class _EditorScreenState extends State<EditorScreen> {
     _toast(AppLocalizations.of(context).editorIndentSet(_indentSize));
   }
 
-  int _countSearchMatches() {
-    if (_searchQuery.isEmpty) return 0;
-    return RegExp(RegExp.escape(_searchQuery), caseSensitive: false)
-        .allMatches(_controller.text)
-        .length;
+  void _updateSearchQuery(String query) {
+    final matches = JsonSyntaxController.findSearchMatches(_controller.text, query);
+    final nextActive = matches.isEmpty ? -1 : 0;
+    setState(() {
+      _searchQuery = query;
+      _searchMatches = matches;
+      _activeSearchIndex = nextActive;
+    });
+    _controller.setSearchState(
+      query: query,
+      matches: matches,
+      activeIndex: nextActive,
+    );
+    if (nextActive >= 0) {
+      _scrollToMatch(nextActive);
+    }
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _searchMatches = const [];
+      _activeSearchIndex = -1;
+    });
+    _controller.setSearchState(
+      query: '',
+      matches: const [],
+      activeIndex: -1,
+    );
+  }
+
+  void _navigateSearch(int delta) {
+    if (_searchMatches.isEmpty) return;
+    final len = _searchMatches.length;
+    final next = (_activeSearchIndex + delta + len) % len;
+    setState(() => _activeSearchIndex = next);
+    _controller.setSearchState(
+      query: _searchQuery,
+      matches: _searchMatches,
+      activeIndex: next,
+    );
+    _scrollToMatch(next);
+  }
+
+  void _scrollToMatch(int index) {
+    if (index < 0 || index >= _searchMatches.length) return;
+    if (!_editorScrollController.hasClients) return;
+
+    final match = _searchMatches[index];
+    final text = _controller.text;
+    final safeStart = match.start.clamp(0, text.length);
+    final before = text.substring(0, safeStart);
+    final lineIndex = '\n'.allMatches(before).length;
+    final lastNewline = before.lastIndexOf('\n');
+    final colIndex = lastNewline == -1 ? safeStart : safeStart - lastNewline - 1;
+
+    final fontSize = widget.editorSettings.fontSize;
+    const lineHeight = 1.6;
+    const topPadding = 12.0;
+    final lineHeightPx = fontSize * lineHeight;
+
+    final pos = _editorScrollController.position;
+    final viewportHeight = pos.viewportDimension;
+    final targetY = (topPadding + lineIndex * lineHeightPx - viewportHeight * 0.35)
+        .clamp(0.0, pos.maxScrollExtent);
+
+    _editorScrollController.animateTo(
+      targetY,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
+
+    if (!widget.editorSettings.wordWrap && _horizontalScrollController.hasClients) {
+      final hPos = _horizontalScrollController.position;
+      final approxX = colIndex * fontSize * 0.62;
+      final targetX = (approxX - hPos.viewportDimension * 0.3)
+          .clamp(0.0, hPos.maxScrollExtent);
+      _horizontalScrollController.animateTo(
+        targetX,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   @override
@@ -562,7 +672,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
     return Scaffold(
       backgroundColor: c.canvas,
-      resizeToAvoidBottomInset: true,
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
         child: Column(
           children: [
@@ -642,7 +752,17 @@ class _EditorScreenState extends State<EditorScreen> {
                     active: _showSearch,
                     onTap: () => setState(() {
                       _showSearch = !_showSearch;
-                      if (!_showSearch) _searchQuery = '';
+                      if (!_showSearch) {
+                        _searchController.clear();
+                        _searchQuery = '';
+                        _searchMatches = const [];
+                        _activeSearchIndex = -1;
+                        _controller.setSearchState(
+                          query: '',
+                          matches: const [],
+                          activeIndex: -1,
+                        );
+                      }
                     }),
                   ),
                   const SizedBox(width: 6),
@@ -722,8 +842,11 @@ class _EditorScreenState extends State<EditorScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: TextField(
+                                controller: _searchController,
                                 autofocus: true,
-                                onChanged: (v) => setState(() => _searchQuery = v),
+                                textInputAction: TextInputAction.search,
+                                onChanged: _updateSearchQuery,
+                                onSubmitted: (_) => _navigateSearch(1),
                                 style: TextStyle(fontSize: 13, color: c.ink),
                                 decoration: InputDecoration(
                                   hintText: l10n.editorFindHint,
@@ -737,18 +860,68 @@ class _EditorScreenState extends State<EditorScreen> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: c.accentSoft,
+                                  color: _searchMatches.isEmpty
+                                      ? c.error.withValues(alpha: 0.12)
+                                      : c.accentSoft,
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
-                                  l10n.editorSearchHits(_countSearchMatches()),
-                                  style: AppTheme.mono(size: 10.5, color: c.accentInk),
+                                  _searchMatches.isEmpty
+                                      ? 'No results found'
+                                      : '${_activeSearchIndex + 1} of ${_searchMatches.length}',
+                                  style: AppTheme.mono(
+                                    size: 10.5,
+                                    color: _searchMatches.isEmpty ? c.error : c.accentInk,
+                                  ),
                                 ),
                               ),
-                              const SizedBox(width: 4),
-                              InkWell(
-                                onTap: () => setState(() => _searchQuery = ''),
-                                child: Icon(Icons.close_rounded, size: 16, color: c.inkMuted),
+                              if (_searchMatches.isNotEmpty) ...[
+                                const SizedBox(width: 2),
+                                Semantics(
+                                  button: true,
+                                  label: 'Previous match',
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(6),
+                                    onTap: () => _navigateSearch(-1),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(4),
+                                      child: Icon(
+                                        Icons.keyboard_arrow_up_rounded,
+                                        size: 18,
+                                        color: c.ink,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Semantics(
+                                  button: true,
+                                  label: 'Next match',
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(6),
+                                    onTap: () => _navigateSearch(1),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(4),
+                                      child: Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        size: 18,
+                                        color: c.ink,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(width: 2),
+                              Semantics(
+                                button: true,
+                                label: 'Clear search',
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(6),
+                                  onTap: _clearSearch,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Icon(Icons.close_rounded, size: 16, color: c.inkMuted),
+                                  ),
+                                ),
                               ),
                             ],
                           ],
@@ -898,10 +1071,12 @@ class _EditorScreenState extends State<EditorScreen> {
                     ),
 
                     // F. Redesigned Error Message Panel
-                    if (!_isTreeMode && _validation.status == ValidationStatus.invalid) ...[
+                    if (!_isTreeMode &&
+                        _validation.status == ValidationStatus.invalid &&
+                        _dismissedErrorKey != _errorKeyFor(_validation)) ...[
                       const SizedBox(height: 9),
                       InkWell(
-                        onTap: _jumpToError,
+                        onTap: _validation.errorLine != null ? _jumpToError : null,
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
@@ -930,7 +1105,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                       children: [
                                         Expanded(
                                           child: Text(
-                                            _validation.errorTitle ?? 'Syntax error',
+                                            _validation.errorTitle ?? l10n.editorSyntaxError,
                                             style: TextStyle(
                                               fontSize: 12.5,
                                               fontWeight: FontWeight.w600,
@@ -940,7 +1115,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
-                                        if (_validation.errorLine != null)
+                                        if (_validation.errorLine != null) ...[
                                           Container(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 6,
@@ -951,10 +1126,32 @@ class _EditorScreenState extends State<EditorScreen> {
                                               borderRadius: BorderRadius.circular(5),
                                             ),
                                             child: Text(
-                                              'Ln ${_validation.errorLine}:${_validation.errorCol ?? 1}',
+                                              _validation.errorCol != null
+                                                  ? 'Ln ${_validation.errorLine}:${_validation.errorCol}'
+                                                  : 'Ln ${_validation.errorLine}',
                                               style: AppTheme.mono(size: 10, color: c.error),
                                             ),
                                           ),
+                                          const SizedBox(width: 6),
+                                        ],
+                                        Semantics(
+                                          button: true,
+                                          label: 'Dismiss error',
+                                          child: InkWell(
+                                            borderRadius: BorderRadius.circular(6),
+                                            onTap: () => setState(() {
+                                              _dismissedErrorKey = _errorKeyFor(_validation);
+                                            }),
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(2),
+                                              child: Icon(
+                                                Icons.close_rounded,
+                                                size: 16,
+                                                color: c.error.withValues(alpha: 0.8),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                     ),
                                     if ((_validation.errorHint ?? '').isNotEmpty) ...[
@@ -1150,6 +1347,7 @@ class _EditorScreenState extends State<EditorScreen> {
                   ? estimatedWidth
                   : constraints.maxWidth;
               return SingleChildScrollView(
+                controller: _horizontalScrollController,
                 scrollDirection: Axis.horizontal,
                 child: SizedBox(
                   width: contentWidth,

@@ -19,14 +19,133 @@ class JsonSyntaxController extends TextEditingController {
   /// Active theme colors, updated before build.
   AppColors? colors;
 
-  /// Optional search query to highlight matches.
+  /// Optional search query to highlight matches (case-insensitive).
   String searchQuery = '';
+
+  /// Precomputed character ranges matching [searchQuery] in [text].
+  List<TextRange> searchMatches = const [];
+
+  /// 0-based index into [searchMatches] for the currently selected match.
+  int activeSearchMatchIndex = -1;
+
+  /// Computes case-insensitive match ranges for [query] in [source].
+  static List<TextRange> findSearchMatches(String source, String query) {
+    if (source.isEmpty || query.isEmpty) return const [];
+    final lowerSource = source.toLowerCase();
+    final lowerQuery = query.toLowerCase();
+    final qLen = lowerQuery.length;
+    final matches = <TextRange>[];
+    int start = 0;
+    while (start <= lowerSource.length - qLen) {
+      final idx = lowerSource.indexOf(lowerQuery, start);
+      if (idx == -1) break;
+      matches.add(TextRange(start: idx, end: idx + qLen));
+      start = idx + qLen;
+    }
+    return matches;
+  }
+
+  /// Updates search state and keeps [searchMatches] synchronized.
+  void setSearchState({
+    required String query,
+    required List<TextRange> matches,
+    required int activeIndex,
+  }) {
+    final changed = searchQuery != query ||
+        activeSearchMatchIndex != activeIndex ||
+        searchMatches.length != matches.length;
+    searchQuery = query;
+    searchMatches = matches;
+    activeSearchMatchIndex = activeIndex;
+    if (changed) {
+      notifyListeners();
+    }
+  }
 
   /// Optional matching bracket character offsets to highlight.
   Set<int> matchingBracketOffsets = const {};
 
   /// Optional 1-indexed error line to gently tint.
   int? errorLine;
+
+  /// Appends [segment] starting at [globalStart] to [children], splitting it
+  /// around any overlapping ranges in [searchMatches].
+  void _appendWithSearchHighlights({
+    required List<InlineSpan> children,
+    required String segment,
+    required int globalStart,
+    required TextStyle style,
+    required Color matchBg,
+    required Color matchFg,
+    required Color activeMatchBg,
+    required Color activeMatchFg,
+    required List<TextRange> matches,
+    required int activeIndex,
+    required List<int> matchCursor,
+  }) {
+    if (segment.isEmpty) return;
+    final globalEnd = globalStart + segment.length;
+
+    if (matches.isEmpty) {
+      children.add(TextSpan(text: segment, style: style));
+      return;
+    }
+
+    int cursor = matchCursor[0];
+    while (cursor < matches.length && matches[cursor].end <= globalStart) {
+      cursor++;
+    }
+    matchCursor[0] = cursor;
+
+    if (cursor >= matches.length || matches[cursor].start >= globalEnd) {
+      children.add(TextSpan(text: segment, style: style));
+      return;
+    }
+
+    int pos = globalStart;
+    while (cursor < matches.length && matches[cursor].start < globalEnd) {
+      final m = matches[cursor];
+      final overlapStart = m.start > pos ? m.start : pos;
+      final overlapEnd = m.end < globalEnd ? m.end : globalEnd;
+
+      if (overlapStart > pos) {
+        children.add(TextSpan(
+          text: segment.substring(pos - globalStart, overlapStart - globalStart),
+          style: style,
+        ));
+      }
+
+      if (overlapEnd > overlapStart) {
+        final isActive = cursor == activeIndex;
+        children.add(TextSpan(
+          text: segment.substring(
+            overlapStart - globalStart,
+            overlapEnd - globalStart,
+          ),
+          style: style.copyWith(
+            color: isActive ? activeMatchFg : matchFg,
+            backgroundColor: isActive ? activeMatchBg : matchBg,
+            fontWeight: isActive ? FontWeight.w600 : style.fontWeight,
+          ),
+        ));
+      }
+
+      pos = overlapEnd;
+      if (m.end <= globalEnd) {
+        cursor++;
+      } else {
+        break;
+      }
+    }
+    matchCursor[0] = cursor;
+
+    if (pos < globalEnd) {
+      children.add(TextSpan(
+        text: segment.substring(pos - globalStart),
+        style: style,
+      ));
+    }
+  }
 
   @override
   TextSpan buildTextSpan({
@@ -50,12 +169,39 @@ class JsonSyntaxController extends TextEditingController {
     final bracketColor = isDark ? const Color(0xFFBDB5FF) : const Color(0xFF5B4CD1);
     final punctColor = c.inkMuted;
 
+    final matchBg = isDark
+        ? const Color(0xFF1E3A5F)
+        : const Color(0xFFD6EBFF);
+    final matchFg = isDark
+        ? const Color(0xFF9AC5FF)
+        : const Color(0xFF174A96);
+    final activeMatchBg = isDark
+        ? const Color(0xFF2563EB)
+        : const Color(0xFF3B82F6);
+    const activeMatchFg = Colors.white;
+
+    final matches = searchQuery.isEmpty ? const <TextRange>[] : searchMatches;
+    final activeIdx = activeSearchMatchIndex;
+    final matchCursor = <int>[0];
+
     final children = <InlineSpan>[];
     int lastEnd = 0;
 
     for (final match in _tokenRegex.allMatches(text)) {
       if (match.start > lastEnd) {
-        children.add(TextSpan(text: text.substring(lastEnd, match.start), style: baseStyle));
+        _appendWithSearchHighlights(
+          children: children,
+          segment: text.substring(lastEnd, match.start),
+          globalStart: lastEnd,
+          style: baseStyle,
+          matchBg: matchBg,
+          matchFg: matchFg,
+          activeMatchBg: activeMatchBg,
+          activeMatchFg: activeMatchFg,
+          matches: matches,
+          activeIndex: activeIdx,
+          matchCursor: matchCursor,
+        );
       }
 
       final token = match.group(0)!;
@@ -89,24 +235,45 @@ class JsonSyntaxController extends TextEditingController {
       final isMatchedBracket =
           token.length == 1 && matchingBracketOffsets.contains(match.start);
 
-      children.add(
-        TextSpan(
-          text: token,
-          style: baseStyle.copyWith(
-            color: tokenColor,
-            fontWeight: weight,
-            backgroundColor: isMatchedBracket
-                ? c.accent.withValues(alpha: isDark ? 0.35 : 0.2)
-                : null,
-          ),
-        ),
+      final tokenStyle = baseStyle.copyWith(
+        color: tokenColor,
+        fontWeight: weight,
+        backgroundColor: isMatchedBracket
+            ? c.accent.withValues(alpha: isDark ? 0.35 : 0.2)
+            : null,
+      );
+
+      _appendWithSearchHighlights(
+        children: children,
+        segment: token,
+        globalStart: match.start,
+        style: tokenStyle,
+        matchBg: matchBg,
+        matchFg: matchFg,
+        activeMatchBg: activeMatchBg,
+        activeMatchFg: activeMatchFg,
+        matches: matches,
+        activeIndex: activeIdx,
+        matchCursor: matchCursor,
       );
 
       lastEnd = match.end;
     }
 
     if (lastEnd < text.length) {
-      children.add(TextSpan(text: text.substring(lastEnd), style: baseStyle));
+      _appendWithSearchHighlights(
+        children: children,
+        segment: text.substring(lastEnd),
+        globalStart: lastEnd,
+        style: baseStyle,
+        matchBg: matchBg,
+        matchFg: matchFg,
+        activeMatchBg: activeMatchBg,
+        activeMatchFg: activeMatchFg,
+        matches: matches,
+        activeIndex: activeIdx,
+        matchCursor: matchCursor,
+      );
     }
 
     return TextSpan(style: baseStyle, children: children);
